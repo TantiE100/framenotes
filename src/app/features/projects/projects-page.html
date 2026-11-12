@@ -1,0 +1,58 @@
+<section class="page">
+  <header class="intro">
+    <div>
+      <h1>Proyectos</h1>
+      <p>Cada entrega es una versión. Cada observación, un cuadro exacto.</p>
+    </div>
+    <button type="button" class="btn ghost" (click)="reset()">
+      <fn-icon name="reset" [size]="15" />
+      Restablecer demo
+    </button>
+  </header>
+
+  <div class="stats">
+    <div class="stat">
+      <span>En revisión</span>
+      <strong>{{ summary().inReview }}</strong>
+    </div>
+    <div class="stat">
+      <span>Comentarios pendientes</span>
+      <strong>{{ summary().open }}</strong>
+    </div>
+    <div class="stat">
+      <span>Aprobados</span>
+      <strong>{{ summary().approved }}</strong>
+    </div>
+  </div>
+
+  <div class="grid">
+    @for (card of cards(); track card.project.id) {
+      <a class="card" [routerLink]="['/projects', card.project.id]">
+        <div class="thumb">
+          <img [src]="card.project.posterUrl" [alt]="card.project.name" />
+          @if (card.latest; as latest) {
+            <span class="version-chip">V{{ latest.number }}</span>
+          }
+        </div>
+        <div class="body">
+          <div class="row">
+            <h2>{{ card.project.name }}</h2>
+          </div>
+          <span class="client">{{ card.project.client }}</span>
+          <div class="meta">
+            @if (card.latest; as latest) {
+              <span [class]="'status ' + latest.status">{{ statusLabels[latest.status] }}</span>
+              @if (card.open) {
+                <span class="pending" [title]="card.open + ' comentarios pendientes'">
+                  <fn-icon name="message" [size]="13" />
+                  {{ card.open }}
+                </span>
+              }
+              <span class="date">{{ latest.uploadedAt | shortDate: 'day' }}</span>
+            }
+          </div>
+        </div>
+      </a>
+    }
+  </div>
+</section>

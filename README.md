@@ -1,59 +1,38 @@
-# FramenotesAngularPoc
+# Framenotes — PoC en Angular
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.2.
+Plataforma web de revisión y aprobación de video para productoras audiovisuales de Cochabamba. El cliente deja observaciones ancladas al cuadro exacto del video, con dibujos sobre la imagen, y el editor las resuelve como tareas hasta la aprobación de la versión.
 
-## Development server
+Proyecto Procesual — Programación Gráfica y Multimedia I (PGM-611), UNIFRANZ.
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Ejecutar
 
 ```bash
-ng generate component component-name
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Abrir http://localhost:4200
 
-```bash
-ng generate --help
-```
+## Qué incluye
 
-## Building
+- Proyectos con versiones y estado (en revisión, cambios solicitados, aprobada)
+- Reproductor con navegación cuadro por cuadro y timecode SMPTE
+- Timeline con marcadores de comentarios
+- Anotación sobre el video (lápiz, flecha, rectángulo) en canvas
+- Comentarios con código de tiempo, filtros y resolución
+- Perfiles Cliente / Editor y aprobación de versiones
+- Persistencia en `localStorage` (botón «Restablecer demo» para volver al estado inicial)
 
-To build the project run:
+Atajos: `Espacio` reproduce o pausa · `← →` mueven un cuadro · `Shift + ← →` mueven un segundo · `Esc` descarta el dibujo.
 
-```bash
-ng build
-```
+## Stack
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Angular 22 (standalone, zoneless, signals) · TypeScript · SCSS · HTML5 Video · Canvas 2D
 
-## Running unit tests
+## Agente de IA
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+La definición del agente usado para desarrollar el frontend está en [`.claude/agents/framenotes-frontend.md`](.claude/agents/framenotes-frontend.md).
 
-```bash
-ng test
-```
+## Créditos
 
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Videos de demostración: *Sintel* © Blender Foundation | durian.blender.org, bajo licencia CC BY 3.0.
