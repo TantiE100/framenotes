@@ -2,18 +2,64 @@ package main
 
 import (
 	"context"
-	"log"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"framenotes/internal/config"
 	"framenotes/internal/database"
+	"framenotes/internal/review"
+	"framenotes/internal/server"
 )
 
 func main() {
+	if err := run(); err != nil {
+		slog.Error("framenotes stopped", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	cfg := config.Load(".env")
-	db, err := database.Open(context.Background(), cfg.DBFile)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	db, err := database.Open(ctx, cfg.DBFile)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer db.Close()
-	log.Printf("database ready at %s", cfg.DBFile)
+
+	handler := server.New(server.Options{
+		Review:   review.NewHandler(review.NewRepository(db)),
+		WebDir:   cfg.WebDir,
+		MediaDir: cfg.MediaDir,
+	})
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	failed := make(chan error, 1)
+	go func() {
+		slog.Info("framenotes listening", "addr", srv.Addr, "database", cfg.DBFile)
+		failed <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-failed:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdown)
+	}
 }
