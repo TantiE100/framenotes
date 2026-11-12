@@ -39,7 +39,7 @@ Se leen del entorno o de `api/.env`.
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modelo del asistente |
 | `PORT` | `3000` | Puerto HTTP |
 | `DB_FILE` | `data/framenotes.db` | Archivo SQLite (se crea y se siembra solo) |
-| `WEB_DIR` | `../web/dist/framenotes-angular-poc/browser` | Build de Angular a servir |
+| `WEB_DIR` | `../web/dist/framenotes/browser` | Build de Angular a servir |
 | `MEDIA_DIR` | `../web/public/media` | Videos y portadas de demostración |
 
 Las rutas relativas se resuelven desde `api/`, que es donde corren los comandos de `make`.
@@ -105,10 +105,6 @@ curl -X POST localhost:3000/api/chat -H 'Content-Type: application/json' \
 El cuerpo admite `history` (lista de `{ "role": "user" | "assistant", "text": "..." }`) para continuar una conversación.
 
 Atajos del reproductor: `Espacio` reproduce o pausa, `← →` mueven un cuadro, `Shift + ← →` un segundo, `Esc` descarta el dibujo.
-
-## Agente de IA
-
-La definición del agente usado para desarrollar el frontend está en [`.claude/agents/framenotes-frontend.md`](.claude/agents/framenotes-frontend.md).
 
 ## Créditos
 

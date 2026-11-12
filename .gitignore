@@ -22,3 +22,4 @@ Thumbs.db
 .env
 api/bin/
 api/data/
+.claude/

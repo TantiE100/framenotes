@@ -22,7 +22,7 @@ func Load(envFile string) Config {
 	return Config{
 		Port:            value("PORT", "3000"),
 		DBFile:          value("DB_FILE", "data/framenotes.db"),
-		WebDir:          value("WEB_DIR", "../web/dist/framenotes-angular-poc/browser"),
+		WebDir:          value("WEB_DIR", "../web/dist/framenotes/browser"),
 		MediaDir:        value("MEDIA_DIR", "../web/public/media"),
 		AnthropicAPIKey: value("ANTHROPIC_API_KEY", ""),
 		AnthropicModel:  value("ANTHROPIC_MODEL", DefaultModel),

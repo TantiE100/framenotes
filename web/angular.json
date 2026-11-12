@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "framenotes-angular-poc": {
+    "framenotes": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -83,10 +83,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "framenotes-angular-poc:build:production"
+              "buildTarget": "framenotes:build:production"
             },
             "development": {
-              "buildTarget": "framenotes-angular-poc:build:development"
+              "buildTarget": "framenotes:build:development"
             }
           },
           "defaultConfiguration": "development",

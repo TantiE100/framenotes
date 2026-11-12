@@ -3,7 +3,7 @@ import { Role, User } from './models';
 
 const DEMO_USERS = { client: 'Lucía Rojas', editor: 'Mateo Quispe' };
 
-const STORAGE_KEY = 'framenotes.poc.role';
+const STORAGE_KEY = 'framenotes.role';
 
 @Injectable({ providedIn: 'root' })
 export class CurrentUser {
