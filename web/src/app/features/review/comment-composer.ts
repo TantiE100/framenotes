@@ -195,9 +195,15 @@ export class CommentComposer {
     this.submit();
   }
 
-  protected submit() {
-    if (!this.text().trim()) return;
-    this.session.submit(this.text());
-    this.text.set('');
+  private sending = false;
+
+  protected async submit() {
+    if (!this.text().trim() || this.sending) return;
+    this.sending = true;
+    try {
+      if (await this.session.submit(this.text())) this.text.set('');
+    } finally {
+      this.sending = false;
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
 import { Role, User } from './models';
-import { DEMO_USERS } from './seed';
+
+const DEMO_USERS = { client: 'Lucía Rojas', editor: 'Mateo Quispe' };
 
 const STORAGE_KEY = 'framenotes.poc.role';
 

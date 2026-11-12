@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { CurrentUser } from './core/current-user';
 import { Role } from './core/models';
+import { ReviewApi } from './core/review-api';
 import { initials } from './shared/format';
 
 @Component({
@@ -38,9 +39,34 @@ import { initials } from './shared/format';
         </span>
       </div>
     </header>
+    @if (api.error(); as error) {
+      <div class="error" role="alert">
+        <span>{{ error }}</span>
+        <button type="button" (click)="api.load()">Reintentar</button>
+      </div>
+    }
     <main><router-outlet /></main>
   `,
   styles: `
+    .error {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 13px;
+    }
+    .error button {
+      border: 1px solid currentColor;
+      border-radius: 7px;
+      background: transparent;
+      color: inherit;
+      font: 500 12px var(--font);
+      padding: 3px 10px;
+      cursor: pointer;
+    }
     :host {
       display: flex;
       flex-direction: column;
@@ -120,6 +146,7 @@ import { initials } from './shared/format';
   `,
 })
 export class App {
+  protected readonly api = inject(ReviewApi);
   protected readonly current = inject(CurrentUser);
   protected readonly initials = initials;
   protected readonly roles: { id: Role; label: string }[] = [

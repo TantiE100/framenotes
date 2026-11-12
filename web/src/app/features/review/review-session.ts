@@ -141,19 +141,21 @@ export class ReviewSession {
     this.seekFrame(comment.frame);
   }
 
-  submit(text: string) {
+  async submit(text: string): Promise<boolean> {
     const version = this.version();
-    if (!version || !text.trim()) return;
-    const comment = this.api.addComment({
+    if (!version || !text.trim()) return false;
+    const comment = await this.api.addComment({
       versionId: version.id,
       frame: this.frame(),
       text: text.trim(),
       strokes: this.draft(),
       author: this.currentUser.user(),
     });
+    if (!comment) return false;
     this.draft.set([]);
     this.tool.set(null);
     this.selectedId.set(comment.id);
+    return true;
   }
 
   toggleResolved(comment: ReviewComment) {
