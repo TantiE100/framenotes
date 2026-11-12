@@ -1,26 +1,26 @@
 <section class="page">
   <header class="intro">
     <div>
-      <h1>Proyectos</h1>
-      <p>Cada entrega es una versión. Cada observación, un cuadro exacto.</p>
+      <h1>{{ t.title }}</h1>
+      <p>{{ t.subtitle }}</p>
     </div>
     <button type="button" class="btn ghost" (click)="reset()">
       <fn-icon name="reset" [size]="15" />
-      Restablecer demo
+      {{ t.resetDemo }}
     </button>
   </header>
 
   <div class="stats">
     <div class="stat">
-      <span>En revisión</span>
+      <span>{{ t.statInReview }}</span>
       <strong>{{ summary().inReview }}</strong>
     </div>
     <div class="stat">
-      <span>Comentarios pendientes</span>
+      <span>{{ t.statPending }}</span>
       <strong>{{ summary().open }}</strong>
     </div>
     <div class="stat">
-      <span>Aprobados</span>
+      <span>{{ t.statApproved }}</span>
       <strong>{{ summary().approved }}</strong>
     </div>
   </div>
@@ -43,7 +43,7 @@
             @if (card.latest; as latest) {
               <span [class]="'status ' + latest.status">{{ statusLabels[latest.status] }}</span>
               @if (card.open) {
-                <span class="pending" [title]="card.open + ' comentarios pendientes'">
+                <span class="pending" [title]="t.pendingComments(card.open)">
                   <fn-icon name="message" [size]="13" />
                   {{ card.open }}
                 </span>

@@ -13,7 +13,8 @@ import { RouterLink } from '@angular/router';
 import { CurrentUser } from '../../core/current-user';
 import { ReviewApi } from '../../core/review-api';
 import { ChatService } from '../chat/chat-service';
-import { STATUS_LABELS, ShortDatePipe } from '../../shared/format';
+import { MESSAGES, STATUS_LABELS } from '../../messages';
+import { ShortDatePipe } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { CommentPanel } from './comment-panel';
 import { ReviewSession } from './review-session';
@@ -39,6 +40,7 @@ export class ReviewPage {
   readonly version = input<string>();
 
   protected readonly statusLabels = STATUS_LABELS;
+  protected readonly t = MESSAGES.review;
   protected readonly project = computed(() =>
     this.api.projects().find((p) => p.id === this.projectId()),
   );

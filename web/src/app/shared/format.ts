@@ -1,20 +1,14 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { VersionStatus } from '../core/models';
+import { LOCALE } from '../messages';
 
-const dateTimeFormat = new Intl.DateTimeFormat('es-BO', {
+const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   day: 'numeric',
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
 });
 
-const dayFormat = new Intl.DateTimeFormat('es-BO', { day: 'numeric', month: 'short' });
-
-export const STATUS_LABELS: Record<VersionStatus, string> = {
-  in_review: 'En revisión',
-  changes_requested: 'Cambios solicitados',
-  approved: 'Aprobada',
-};
+const dayFormat = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
 
 export function initials(name: string) {
   return name

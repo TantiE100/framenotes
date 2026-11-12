@@ -1,20 +1,20 @@
 import { Routes } from '@angular/router';
+import { MESSAGES } from './messages';
 
 export const routes: Routes = [
   {
     path: '',
-    title: 'Proyectos · Framenotes',
-    loadComponent: () =>
-      import('./features/projects/projects-page').then((m) => m.ProjectsPage),
+    title: MESSAGES.routes.projects,
+    loadComponent: () => import('./features/projects/projects-page').then((m) => m.ProjectsPage),
   },
   {
     path: 'projects/:projectId',
-    title: 'Revisión · Framenotes',
+    title: MESSAGES.routes.review,
     loadComponent: () => import('./features/review/review-page').then((m) => m.ReviewPage),
   },
   {
     path: 'projects/:projectId/v/:version',
-    title: 'Revisión · Framenotes',
+    title: MESSAGES.routes.review,
     loadComponent: () => import('./features/review/review-page').then((m) => m.ReviewPage),
   },
   { path: '**', redirectTo: '' },

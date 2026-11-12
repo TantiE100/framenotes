@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { ReviewComment } from '../../core/models';
 import { toTimecode } from '../../core/timecode';
+import { MESSAGES } from '../../messages';
 import { initials } from '../../shared/format';
 import { ReviewSession } from './review-session';
 
@@ -42,8 +43,15 @@ import { ReviewSession } from './review-session';
           [class.editor]="comment.role === 'editor'"
           [class.selected]="session.selectedId() === comment.id"
           [style.left.%]="percent(comment.frame)"
-          [attr.aria-label]="'Ir al comentario en ' + timecode(comment.frame)"
-          [title]="comment.author + ' · ' + timecode(comment.frame) + '\n' + comment.text"
+          [attr.aria-label]="t.goToComment + ' ' + timecode(comment.frame)"
+          [title]="
+            comment.author +
+            ' · ' +
+            timecode(comment.frame) +
+            '
+' +
+            comment.text
+          "
           (click)="session.select(comment)"
         >
           {{ initials(comment) }}
@@ -71,7 +79,9 @@ import { ReviewSession } from './review-session';
       border-radius: 2px;
       background: var(--surface-3);
       overflow: hidden;
-      transition: height 0.12s, top 0.12s;
+      transition:
+        height 0.12s,
+        top 0.12s;
     }
     .track:hover .rail {
       top: 8px;
@@ -143,6 +153,7 @@ import { ReviewSession } from './review-session';
   `,
 })
 export class Timeline {
+  protected readonly t = MESSAGES.timeline;
   protected readonly session = inject(ReviewSession);
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
   protected readonly hoverFrame = signal<number | null>(null);

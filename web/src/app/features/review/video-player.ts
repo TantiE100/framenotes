@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { MESSAGES } from '../../messages';
 import { Icon } from '../../shared/icon';
 import { AnnotationLayer } from './annotation-layer';
 import { ReviewSession } from './review-session';
@@ -38,7 +39,7 @@ const RATES = [0.5, 1, 1.5, 2];
         ></video>
         <fn-annotation-layer />
         @if (session.drawing()) {
-          <div class="draw-hint">Dibuja sobre el cuadro para señalar el detalle</div>
+          <div class="draw-hint">{{ t.drawHint }}</div>
         }
       </div>
     </div>
@@ -47,18 +48,18 @@ const RATES = [0.5, 1, 1.5, 2];
       <fn-timeline />
       <div class="bar">
         <div class="group">
-          <button type="button" class="ctl" title="Cuadro anterior (←)" (click)="session.step(-1)">
+          <button type="button" class="ctl" [title]="t.previousFrame" (click)="session.step(-1)">
             <fn-icon name="frame-back" />
           </button>
           <button
             type="button"
             class="ctl play"
-            [title]="session.paused() ? 'Reproducir (espacio)' : 'Pausar (espacio)'"
+            [title]="session.paused() ? t.play : t.pause"
             (click)="session.togglePlay()"
           >
             <fn-icon [name]="session.paused() ? 'play' : 'pause'" [size]="20" />
           </button>
-          <button type="button" class="ctl" title="Cuadro siguiente (→)" (click)="session.step(1)">
+          <button type="button" class="ctl" [title]="t.nextFrame" (click)="session.step(1)">
             <fn-icon name="frame-forward" />
           </button>
           <div class="timecode">
@@ -68,13 +69,13 @@ const RATES = [0.5, 1, 1.5, 2];
         </div>
         <div class="group">
           <span class="fps">{{ session.fps() }} fps</span>
-          <button type="button" class="ctl rate" title="Velocidad" (click)="cycleRate()">
+          <button type="button" class="ctl rate" [title]="t.speed" (click)="cycleRate()">
             {{ session.rate() }}×
           </button>
           <button
             type="button"
             class="ctl"
-            [title]="session.muted() ? 'Activar sonido' : 'Silenciar'"
+            [title]="session.muted() ? t.unmute : t.mute"
             (click)="session.toggleMute()"
           >
             <fn-icon [name]="session.muted() ? 'volume-off' : 'volume'" />
@@ -179,6 +180,7 @@ const RATES = [0.5, 1, 1.5, 2];
   host: { '[style.--ar]': 'aspect()' },
 })
 export class VideoPlayer {
+  protected readonly t = MESSAGES.player;
   protected readonly session = inject(ReviewSession);
   private readonly destroyRef = inject(DestroyRef);
   private readonly videoRef = viewChild.required<ElementRef<HTMLVideoElement>>('video');

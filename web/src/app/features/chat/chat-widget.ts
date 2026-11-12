@@ -8,20 +8,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { MESSAGES } from '../../messages';
 import { Icon } from '../../shared/icon';
 import { ChatService } from './chat-service';
-
-const PROJECT_SUGGESTIONS = [
-  '¿Cómo dejo un comentario en un cuadro?',
-  '¿Qué proyectos tienen cambios pendientes?',
-  '¿Cuál es la diferencia entre Cliente y Editor?',
-];
-
-const VERSION_SUGGESTIONS = [
-  '¿Qué observaciones pendientes tiene esta versión?',
-  'Resume los cambios que pidió el cliente',
-  '¿Cómo dejo un comentario en un cuadro?',
-];
 
 @Component({
   selector: 'fn-chat-widget',
@@ -37,46 +26,52 @@ const VERSION_SUGGESTIONS = [
       (click)="toggle()"
     >
       <fn-icon name="sparkle" [size]="15" />
-      Asistente
+      {{ t.launcher }}
     </button>
 
     @if (open()) {
-      <section id="fn-chat-panel" class="panel" aria-label="Asistente de Framenotes">
+      <section id="fn-chat-panel" class="panel" [attr.aria-label]="t.panelLabel">
         <header>
           <div>
-            <strong>Asistente de Framenotes</strong>
-            <span>{{ chat.versionId() ? 'Conoce la versión que estás revisando' : 'Conoce tus proyectos' }}</span>
+            <strong>{{ t.panelTitle }}</strong>
+            <span>{{ chat.versionId() ? t.knowsVersion : t.knowsProjects }}</span>
           </div>
           <button
             type="button"
             class="icon-btn"
-            title="Nueva conversación"
+            [title]="t.newConversation"
             [disabled]="!chat.messages().length"
             (click)="chat.clear()"
           >
             <fn-icon name="reset" [size]="15" />
           </button>
-          <button type="button" class="icon-btn" title="Cerrar" (click)="open.set(false)">
+          <button type="button" class="icon-btn" [title]="t.close" (click)="open.set(false)">
             <fn-icon name="close" [size]="16" />
           </button>
         </header>
 
         <div class="log" #log aria-live="polite">
           @if (!chat.messages().length) {
-            <p class="hint">Pregúntame por las observaciones, los cambios pedidos o cómo usar la plataforma.</p>
+            <p class="hint">{{ t.hint }}</p>
             <div class="chips">
               @for (suggestion of suggestions(); track suggestion) {
-                <button type="button" class="chip" (click)="ask(suggestion)">{{ suggestion }}</button>
+                <button type="button" class="chip" (click)="ask(suggestion)">
+                  {{ suggestion }}
+                </button>
               }
             </div>
           }
           @for (message of chat.messages(); track $index) {
-            <div class="bubble" [class.user]="message.role === 'user'" [class.failed]="message.failed">
+            <div
+              class="bubble"
+              [class.user]="message.role === 'user'"
+              [class.failed]="message.failed"
+            >
               {{ message.text }}
             </div>
           }
           @if (chat.sending()) {
-            <div class="bubble typing" aria-label="Escribiendo">
+            <div class="bubble typing" [attr.aria-label]="t.typing">
               <span></span><span></span><span></span>
             </div>
           }
@@ -85,13 +80,18 @@ const VERSION_SUGGESTIONS = [
         <form (submit)="submit($event)">
           <textarea
             rows="1"
-            placeholder="Escribe tu pregunta"
-            aria-label="Mensaje para el asistente"
+            [placeholder]="t.placeholder"
+            [attr.aria-label]="t.inputLabel"
             [value]="draft()"
             (input)="draft.set($any($event.target).value)"
             (keydown.enter)="onEnter($event)"
           ></textarea>
-          <button type="submit" class="send" [disabled]="!draft().trim() || chat.sending()" title="Enviar">
+          <button
+            type="submit"
+            class="send"
+            [disabled]="!draft().trim() || chat.sending()"
+            [title]="t.send"
+          >
             <fn-icon name="send" [size]="15" />
           </button>
         </form>
@@ -299,11 +299,12 @@ const VERSION_SUGGESTIONS = [
   `,
 })
 export class ChatWidget {
+  protected readonly t = MESSAGES.chat;
   protected readonly chat = inject(ChatService);
   protected readonly open = signal(false);
   protected readonly draft = signal('');
   protected readonly suggestions = computed(() =>
-    this.chat.versionId() ? VERSION_SUGGESTIONS : PROJECT_SUGGESTIONS,
+    this.chat.versionId() ? this.t.versionSuggestions : this.t.projectSuggestions,
   );
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
 

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DrawTool } from '../../core/models';
+import { MESSAGES } from '../../messages';
 import { Icon, IconName } from '../../shared/icon';
 import { ANNOTATION_COLORS, ReviewSession } from './review-session';
 
@@ -11,15 +12,15 @@ import { ANNOTATION_COLORS, ReviewSession } from './review-session';
   template: `
     <div class="anchor">
       <fn-icon name="clock" [size]="14" />
-      Comentario en <strong>{{ session.timecode() }}</strong>
+      {{ t.commentAt }} <strong>{{ session.timecode() }}</strong>
       @if (session.draft().length) {
-        <span class="badge">{{ session.draft().length }} trazo(s)</span>
+        <span class="badge">{{ t.strokes(session.draft().length) }}</span>
       }
     </div>
 
     <textarea
       rows="3"
-      placeholder="Escribe tu observación sobre este cuadro…"
+      [placeholder]="t.placeholder"
       [(ngModel)]="text"
       (focus)="session.pause()"
       (keydown.enter)="onEnter($event)"
@@ -46,24 +47,29 @@ import { ANNOTATION_COLORS, ReviewSession } from './review-session';
               class="swatch"
               [class.on]="session.color() === color"
               [style.background]="color"
-              [attr.aria-label]="'Color ' + color"
+              [attr.aria-label]="t.color + ' ' + color"
               (click)="session.color.set(color)"
             ></button>
           }
         }
         @if (session.draft().length) {
           <span class="divider"></span>
-          <button type="button" class="tool" title="Deshacer trazo" (click)="session.undoStroke()">
+          <button type="button" class="tool" [title]="t.undoStroke" (click)="session.undoStroke()">
             <fn-icon name="undo" [size]="16" />
           </button>
-          <button type="button" class="tool" title="Descartar dibujo" (click)="session.clearDraft()">
+          <button
+            type="button"
+            class="tool"
+            [title]="t.discardDrawing"
+            (click)="session.clearDraft()"
+          >
             <fn-icon name="trash" [size]="16" />
           </button>
         }
       </div>
       <button type="button" class="send" [disabled]="!text().trim()" (click)="submit()">
         <fn-icon name="send" [size]="15" />
-        Enviar
+        {{ t.send }}
       </button>
     </div>
   `,
@@ -180,13 +186,14 @@ import { ANNOTATION_COLORS, ReviewSession } from './review-session';
   `,
 })
 export class CommentComposer {
+  protected readonly t = MESSAGES.composer;
   protected readonly session = inject(ReviewSession);
   protected readonly text = signal('');
   protected readonly colors = ANNOTATION_COLORS;
   protected readonly tools: { id: DrawTool; icon: IconName; label: string }[] = [
-    { id: 'pen', icon: 'pen', label: 'Lápiz' },
-    { id: 'arrow', icon: 'arrow', label: 'Flecha' },
-    { id: 'rect', icon: 'rect', label: 'Rectángulo' },
+    { id: 'pen', icon: 'pen', label: MESSAGES.composer.pen },
+    { id: 'arrow', icon: 'arrow', label: MESSAGES.composer.arrow },
+    { id: 'rect', icon: 'rect', label: MESSAGES.composer.rect },
   ];
 
   protected onEnter(event: Event) {

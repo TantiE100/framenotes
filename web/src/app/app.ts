@@ -4,6 +4,7 @@ import { CurrentUser } from './core/current-user';
 import { Role } from './core/models';
 import { ReviewApi } from './core/review-api';
 import { ChatWidget } from './features/chat/chat-widget';
+import { MESSAGES } from './messages';
 import { initials } from './shared/format';
 
 @Component({
@@ -14,7 +15,16 @@ import { initials } from './shared/format';
     <header class="topbar">
       <a routerLink="/" class="brand">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-          <rect x="2.5" y="4.5" width="19" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2" />
+          <rect
+            x="2.5"
+            y="4.5"
+            width="19"
+            height="15"
+            rx="3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
           <path d="M14 4.5v4.5h7.5" fill="none" stroke="currentColor" stroke-width="2" />
           <circle cx="9" cy="13" r="2.4" fill="currentColor" />
         </svg>
@@ -22,8 +32,8 @@ import { initials } from './shared/format';
       </a>
       <div class="session">
         <fn-chat-widget />
-        <span class="label">Ver como</span>
-        <div class="roles" role="radiogroup" aria-label="Perfil">
+        <span class="label">{{ t.viewAs }}</span>
+        <div class="roles" role="radiogroup" [attr.aria-label]="t.profile">
           @for (r of roles; track r.id) {
             <button
               type="button"
@@ -36,7 +46,11 @@ import { initials } from './shared/format';
             </button>
           }
         </div>
-        <span class="avatar" [class.editor]="current.role() === 'editor'" [title]="current.user().name">
+        <span
+          class="avatar"
+          [class.editor]="current.role() === 'editor'"
+          [title]="current.user().name"
+        >
           {{ initials(current.user().name) }}
         </span>
       </div>
@@ -44,7 +58,7 @@ import { initials } from './shared/format';
     @if (api.error(); as error) {
       <div class="error" role="alert">
         <span>{{ error }}</span>
-        <button type="button" (click)="api.load()">Reintentar</button>
+        <button type="button" (click)="api.load()">{{ t.retry }}</button>
       </div>
     }
     <main><router-outlet /></main>
@@ -148,11 +162,12 @@ import { initials } from './shared/format';
   `,
 })
 export class App {
+  protected readonly t = MESSAGES.app;
   protected readonly api = inject(ReviewApi);
   protected readonly current = inject(CurrentUser);
   protected readonly initials = initials;
   protected readonly roles: { id: Role; label: string }[] = [
-    { id: 'client', label: 'Cliente' },
-    { id: 'editor', label: 'Editor' },
+    { id: 'client', label: MESSAGES.app.client },
+    { id: 'editor', label: MESSAGES.app.editor },
   ];
 }

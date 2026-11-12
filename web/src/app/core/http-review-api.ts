@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { MESSAGES } from '../messages';
 import { Project, ReviewComment, Version } from './models';
 import { NewComment, ReviewApi } from './review-api';
 
@@ -98,8 +99,8 @@ export class HttpReviewApi extends ReviewApi {
 
 function describe(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) return 'No se pudo conectar con el servidor. ¿Está corriendo la API?';
-    return error.error?.error ?? `El servidor respondió ${error.status}.`;
+    if (error.status === 0) return MESSAGES.errors.cannotConnectApi;
+    return error.error?.error ?? MESSAGES.errors.serverResponded(error.status);
   }
-  return 'Ocurrió un error inesperado.';
+  return MESSAGES.errors.unexpected;
 }

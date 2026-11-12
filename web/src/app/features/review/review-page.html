@@ -1,6 +1,6 @@
 @if (project(); as project) {
   <div class="toolbar">
-    <a routerLink="/" class="back" title="Volver a proyectos">
+    <a routerLink="/" class="back" [title]="t.backToProjects">
       <fn-icon name="chevron-left" />
     </a>
     <div class="title">
@@ -8,12 +8,12 @@
       <span>{{ project.client }}</span>
     </div>
 
-    <nav class="versions" aria-label="Versiones">
+    <nav class="versions" [attr.aria-label]="t.versions">
       @for (v of versions(); track v.id) {
         <a
           [routerLink]="['/projects', project.id, 'v', v.number]"
           [class.on]="v.id === current()?.id"
-          [title]="'Subida el ' + (v.uploadedAt | shortDate)"
+          [title]="t.uploadedOn + ' ' + (v.uploadedAt | shortDate)"
         >
           V{{ v.number }}
         </a>
@@ -28,18 +28,18 @@
       <div class="actions">
         @if (version.decision && version.status !== 'in_review') {
           <span class="decision">
-            por {{ version.decision.by }} · {{ version.decision.at | shortDate }}
+            {{ t.decidedBy }} {{ version.decision.by }} · {{ version.decision.at | shortDate }}
           </span>
         }
         @if (user.isClient() && version.status !== 'approved') {
           @if (version.status !== 'changes_requested') {
             <button type="button" class="btn" (click)="session.requestChanges()">
-              Solicitar cambios
+              {{ t.requestChanges }}
             </button>
           }
           <button type="button" class="btn primary" (click)="openApprove()">
             <fn-icon name="check" [size]="16" />
-            Aprobar versión
+            {{ t.approveVersion }}
           </button>
         }
       </div>
@@ -53,30 +53,31 @@
     </div>
 
     <dialog #approveDialog class="dialog">
-      <h2>¿Aprobar la versión {{ version.number }}?</h2>
+      <h2>{{ t.approveTitle(version.number) }}</h2>
       <p>
-        La aprobación queda registrada a tu nombre como versión final de
-        <strong>{{ project.name }}</strong>.
+        {{ t.approveBodyPrefix }}
+        <strong>{{ project.name }}</strong
+        >.
       </p>
       @if (session.openCount(); as open) {
         <p class="warn">
-          Quedan {{ open }} comentario(s) pendiente(s) en esta versión.
+          {{ t.pendingWarning(open) }}
         </p>
       }
       <div class="dialog-actions">
-        <button type="button" class="btn" (click)="approveDialog.close()">Cancelar</button>
+        <button type="button" class="btn" (click)="approveDialog.close()">{{ t.cancel }}</button>
         <button type="button" class="btn primary" (click)="confirmApprove()">
           <fn-icon name="check" [size]="16" />
-          Aprobar
+          {{ t.approve }}
         </button>
       </div>
     </dialog>
   } @else {
-    <p class="missing">Este proyecto aún no tiene versiones.</p>
+    <p class="missing">{{ t.noVersions }}</p>
   }
 } @else {
   <div class="missing">
-    <p>No encontramos este proyecto.</p>
-    <a routerLink="/" class="btn">Volver a proyectos</a>
+    <p>{{ t.projectNotFound }}</p>
+    <a routerLink="/" class="btn">{{ t.backToProjects }}</a>
   </div>
 }

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReviewApi } from '../../core/review-api';
-import { STATUS_LABELS, ShortDatePipe } from '../../shared/format';
+import { MESSAGES, STATUS_LABELS } from '../../messages';
+import { ShortDatePipe } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 
 @Component({
@@ -14,6 +15,7 @@ import { Icon } from '../../shared/icon';
 export class ProjectsPage {
   private readonly api = inject(ReviewApi);
   protected readonly statusLabels = STATUS_LABELS;
+  protected readonly t = MESSAGES.projects;
 
   protected readonly cards = computed(() => {
     const versions = this.api.versions();
@@ -38,7 +40,7 @@ export class ProjectsPage {
   });
 
   protected reset() {
-    if (confirm('¿Restablecer los datos de demostración? Se perderán los cambios.')) {
+    if (confirm(this.t.resetConfirm)) {
       this.api.resetDemo();
     }
   }

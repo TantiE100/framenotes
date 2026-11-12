@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@a
 import { CurrentUser } from '../../core/current-user';
 import { ReviewComment } from '../../core/models';
 import { toTimecode } from '../../core/timecode';
+import { MESSAGES } from '../../messages';
 import { ShortDatePipe, initials } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { CommentComposer } from './comment-composer';
@@ -13,7 +14,7 @@ import { CommentFilter, ReviewSession } from './review-session';
   imports: [CommentComposer, Icon, ShortDatePipe],
   template: `
     <header>
-      <h2>Comentarios</h2>
+      <h2>{{ t.title }}</h2>
       <div class="filters" role="tablist">
         @for (f of filters(); track f.id) {
           <button
@@ -45,7 +46,10 @@ import { CommentFilter, ReviewSession } from './review-session';
             </span>
             <div class="who">
               <strong>{{ comment.author }}</strong>
-              <span>{{ comment.role === 'client' ? 'Cliente' : 'Editor' }} · {{ comment.createdAt | shortDate }}</span>
+              <span
+                >{{ comment.role === 'client' ? t.client : t.editor }} ·
+                {{ comment.createdAt | shortDate }}</span
+              >
             </div>
             <span class="tc">{{ timecode(comment.frame) }}</span>
           </div>
@@ -54,7 +58,7 @@ import { CommentFilter, ReviewSession } from './review-session';
 
           <div class="foot">
             @if (comment.strokes.length) {
-              <span class="tag"><fn-icon name="pen" [size]="12" /> Anotación</span>
+              <span class="tag"><fn-icon name="pen" [size]="12" /> {{ t.annotation }}</span>
             }
             <span class="spacer"></span>
             @if (user.role() === 'editor') {
@@ -65,18 +69,20 @@ import { CommentFilter, ReviewSession } from './review-session';
                 (click)="$event.stopPropagation(); session.toggleResolved(comment)"
               >
                 <fn-icon [name]="comment.resolved ? 'check-circle' : 'circle'" [size]="15" />
-                {{ comment.resolved ? 'Resuelto' : 'Marcar resuelto' }}
+                {{ comment.resolved ? t.resolved : t.markResolved }}
               </button>
             } @else if (comment.resolved) {
-              <span class="state done"><fn-icon name="check-circle" [size]="14" /> Resuelto</span>
+              <span class="state done"
+                ><fn-icon name="check-circle" [size]="14" /> {{ t.resolved }}</span
+              >
             } @else {
-              <span class="state">Pendiente</span>
+              <span class="state">{{ t.pending }}</span>
             }
             @if (isMine(comment) && session.version()?.status !== 'approved') {
               <button
                 type="button"
                 class="icon-btn"
-                title="Eliminar comentario"
+                [title]="t.delete"
                 (click)="$event.stopPropagation(); session.remove(comment)"
               >
                 <fn-icon name="trash" [size]="14" />
@@ -88,9 +94,9 @@ import { CommentFilter, ReviewSession } from './review-session';
         <li class="empty">
           <fn-icon name="message" [size]="28" />
           @if (session.comments().length) {
-            <p>No hay comentarios en este filtro.</p>
+            <p>{{ t.emptyFilter }}</p>
           } @else {
-            <p>Todavía no hay comentarios.<br />Pausa el video en el cuadro exacto y escribe tu observación.</p>
+            <p>{{ t.emptyTitle }}<br />{{ t.emptyHint }}</p>
           }
         </li>
       }
@@ -101,7 +107,7 @@ import { CommentFilter, ReviewSession } from './review-session';
     } @else {
       <div class="locked">
         <fn-icon name="check-circle" [size]="16" />
-        Versión aprobada — los comentarios están cerrados.
+        {{ t.locked }}
       </div>
     }
   `,
@@ -161,7 +167,9 @@ import { CommentFilter, ReviewSession } from './review-session';
       border: 1px solid transparent;
       border-radius: 10px;
       cursor: pointer;
-      transition: background 0.12s, border-color 0.12s;
+      transition:
+        background 0.12s,
+        border-color 0.12s;
     }
     .item:hover {
       background: var(--surface-2);
@@ -309,6 +317,7 @@ import { CommentFilter, ReviewSession } from './review-session';
   `,
 })
 export class CommentPanel {
+  protected readonly t = MESSAGES.comments;
   protected readonly session = inject(ReviewSession);
   protected readonly user = inject(CurrentUser);
   protected readonly initials = initials;
@@ -318,9 +327,9 @@ export class CommentPanel {
       const all = this.session.comments();
       const open = this.session.openCount();
       return [
-        { id: 'all', label: 'Todos', count: all.length },
-        { id: 'open', label: 'Pendientes', count: open },
-        { id: 'resolved', label: 'Resueltos', count: all.length - open },
+        { id: 'all', label: this.t.filterAll, count: all.length },
+        { id: 'open', label: this.t.filterOpen, count: open },
+        { id: 'resolved', label: this.t.filterResolved, count: all.length - open },
       ];
     },
   );
@@ -330,7 +339,9 @@ export class CommentPanel {
       const id = this.session.selectedId();
       if (id) {
         queueMicrotask(() =>
-          document.getElementById('comment-' + id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+          document
+            .getElementById('comment-' + id)
+            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
         );
       }
     });

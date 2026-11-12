@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CurrentUser } from '../../core/current-user';
+import { MESSAGES } from '../../messages';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -53,8 +54,8 @@ export class ChatService {
 
 function describe(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) return 'No se pudo conectar con el servidor.';
-    return error.error?.error ?? `El servidor respondió ${error.status}.`;
+    if (error.status === 0) return MESSAGES.errors.cannotConnect;
+    return error.error?.error ?? MESSAGES.errors.serverResponded(error.status);
   }
-  return 'No se pudo obtener respuesta del asistente.';
+  return MESSAGES.errors.assistantNoReply;
 }
