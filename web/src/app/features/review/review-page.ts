@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -11,6 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { CurrentUser } from '../../core/current-user';
 import { ReviewApi } from '../../core/review-api';
+import { ChatService } from '../chat/chat-service';
 import { STATUS_LABELS, ShortDatePipe } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { CommentPanel } from './comment-panel';
@@ -30,6 +32,7 @@ export class ReviewPage {
   private readonly api = inject(ReviewApi);
   protected readonly session = inject(ReviewSession);
   protected readonly user = inject(CurrentUser);
+  private readonly chat = inject(ChatService);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('approveDialog');
 
   readonly projectId = input.required<string>();
@@ -55,7 +58,9 @@ export class ReviewPage {
     effect(() => {
       const version = this.current();
       if (version) this.session.load(version);
+      this.chat.versionId.set(version?.id ?? null);
     });
+    inject(DestroyRef).onDestroy(() => this.chat.versionId.set(null));
   }
 
   protected openApprove() {

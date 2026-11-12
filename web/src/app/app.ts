@@ -3,12 +3,13 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { CurrentUser } from './core/current-user';
 import { Role } from './core/models';
 import { ReviewApi } from './core/review-api';
+import { ChatWidget } from './features/chat/chat-widget';
 import { initials } from './shared/format';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, ChatWidget],
   template: `
     <header class="topbar">
       <a routerLink="/" class="brand">
@@ -20,6 +21,7 @@ import { initials } from './shared/format';
         Framenotes
       </a>
       <div class="session">
+        <fn-chat-widget />
         <span class="label">Ver como</span>
         <div class="roles" role="radiogroup" aria-label="Perfil">
           @for (r of roles; track r.id) {
