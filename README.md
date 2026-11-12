@@ -7,6 +7,7 @@ Proyecto Procesual — Programación Gráfica y Multimedia I (PGM-611), UNIFRANZ
 ## Ejecutar
 
 ```bash
+cd web
 npm install
 npm start
 ```
