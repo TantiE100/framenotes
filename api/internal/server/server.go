@@ -5,21 +5,24 @@ import (
 	"os"
 	"path/filepath"
 
+	"framenotes/internal/assistant"
 	"framenotes/internal/httpx"
 	"framenotes/internal/messages"
 	"framenotes/internal/review"
 )
 
 type Options struct {
-	Review   *review.Handler
-	WebDir   string
-	MediaDir string
+	Review    *review.Handler
+	Assistant *assistant.Handler
+	WebDir    string
+	MediaDir  string
 }
 
 func New(opts Options) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", health)
+	mux.HandleFunc("GET /api/health", health(opts.Assistant))
 	opts.Review.Register(mux)
+	opts.Assistant.Register(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, messages.RouteNotFound)
 	})
@@ -32,8 +35,14 @@ func New(opts Options) http.Handler {
 	return httpx.Recover(httpx.Logger(mux))
 }
 
-func health(w http.ResponseWriter, r *http.Request) {
-	httpx.JSON(w, http.StatusOK, map[string]any{"ok": true})
+func health(chat *assistant.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		status := messages.ChatMissingKey
+		if chat.Configured() {
+			status = messages.ChatReady
+		}
+		httpx.JSON(w, http.StatusOK, map[string]any{"ok": true, "chat": status})
+	}
 }
 
 func singlePage(dir string) http.Handler {

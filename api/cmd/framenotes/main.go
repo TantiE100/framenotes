@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"framenotes/internal/assistant"
 	"framenotes/internal/config"
 	"framenotes/internal/database"
 	"framenotes/internal/review"
@@ -34,10 +35,19 @@ func run() error {
 	}
 	defer db.Close()
 
+	repo := review.NewRepository(db)
+	var replier assistant.Replier
+	if cfg.AnthropicAPIKey != "" {
+		replier = assistant.NewClaude(cfg.AnthropicAPIKey, cfg.AnthropicModel)
+	} else {
+		slog.Warn("assistant disabled: ANTHROPIC_API_KEY is not set")
+	}
+
 	handler := server.New(server.Options{
-		Review:   review.NewHandler(review.NewRepository(db)),
-		WebDir:   cfg.WebDir,
-		MediaDir: cfg.MediaDir,
+		Review:    review.NewHandler(repo),
+		Assistant: assistant.NewHandler(repo, replier),
+		WebDir:    cfg.WebDir,
+		MediaDir:  cfg.MediaDir,
 	})
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
