@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	Duration   = 12 * time.Hour
+	Duration   = 30 * 24 * time.Hour
 	tokenBytes = 32
 )
 

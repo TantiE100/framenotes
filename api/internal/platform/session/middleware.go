@@ -13,16 +13,16 @@ import (
 var ErrInvalidSession = failure.Unauthorized("Tu sesión no es válida. Vuelve a iniciar sesión.").WithCode("invalid_session")
 
 type Identity struct {
-	EditorID int64
+	AccountID int64
 }
 
 type Store interface {
-	Create(ctx context.Context, tokenHash []byte, editorID int64, expiresAt time.Time) error
+	Create(ctx context.Context, tokenHash []byte, accountID int64, expiresAt time.Time) error
 	Find(ctx context.Context, tokenHash []byte) (int64, bool, error)
 	Revoke(ctx context.Context, tokenHash []byte) error
 }
 
-type Lookup func(ctx context.Context, editorID int64) (Identity, bool, error)
+type Lookup func(ctx context.Context, accountID int64) (Identity, bool, error)
 
 type Manager struct {
 	store  Store
@@ -57,14 +57,14 @@ func (m *Manager) identify(r *http.Request) (Identity, error) {
 	if err != nil || current.Value == "" {
 		return Identity{}, ErrInvalidSession
 	}
-	editorID, found, err := m.store.Find(r.Context(), hashToken(current.Value))
+	accountID, found, err := m.store.Find(r.Context(), hashToken(current.Value))
 	if err != nil {
 		return Identity{}, err
 	}
 	if !found {
 		return Identity{}, ErrInvalidSession
 	}
-	identity, found, err := m.lookup(r.Context(), editorID)
+	identity, found, err := m.lookup(r.Context(), accountID)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -79,6 +79,6 @@ func From(ctx context.Context) Identity {
 	return identity
 }
 
-func EditorID(ctx context.Context) int64 {
-	return From(ctx).EditorID
+func AccountID(ctx context.Context) int64 {
+	return From(ctx).AccountID
 }

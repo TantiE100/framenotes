@@ -38,7 +38,7 @@ func eventually(t *testing.T, condition func() bool) {
 func TestTheMediaLaneRunsOneJobAtATime(t *testing.T) {
 	queue := started(t)
 	var running, peak, done atomic.Int32
-	queue.Handle(domain.JobKindProcessVersion, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
 		now := running.Add(1)
 		for {
 			seen := peak.Load()
@@ -53,7 +53,7 @@ func TestTheMediaLaneRunsOneJobAtATime(t *testing.T) {
 	})
 	queue.Start(context.Background())
 	for id := int64(1); id <= 5; id++ {
-		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindProcessVersion, ID: id})
+		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: id})
 	}
 	eventually(t, func() bool { return done.Load() == 5 })
 	if peak.Load() != 1 {
@@ -65,7 +65,7 @@ func TestTheMediaLaneKeepsOrder(t *testing.T) {
 	queue := started(t)
 	var mu sync.Mutex
 	var order []int64
-	queue.Handle(domain.JobKindProcessVersion, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
 		mu.Lock()
 		defer mu.Unlock()
 		order = append(order, id)
@@ -73,7 +73,7 @@ func TestTheMediaLaneKeepsOrder(t *testing.T) {
 	})
 	queue.Start(context.Background())
 	for id := int64(1); id <= 4; id++ {
-		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindProcessVersion, ID: id})
+		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: id})
 	}
 	eventually(t, func() bool { mu.Lock(); defer mu.Unlock(); return len(order) == 4 })
 	for i, id := range order {
@@ -88,7 +88,7 @@ func TestTheAILaneRunsInParallelUpToItsLimit(t *testing.T) {
 	var running, peak atomic.Int32
 	release := make(chan struct{})
 	var finished atomic.Int32
-	queue.Handle(domain.JobKindVerifyTask, LaneAI, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindWriteNotes, LaneAI, func(ctx context.Context, id int64) error {
 		now := running.Add(1)
 		for {
 			seen := peak.Load()
@@ -103,7 +103,7 @@ func TestTheAILaneRunsInParallelUpToItsLimit(t *testing.T) {
 	})
 	queue.Start(context.Background())
 	for id := int64(1); id <= AIConcurrency*2; id++ {
-		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindVerifyTask, ID: id})
+		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindWriteNotes, ID: id})
 	}
 	eventually(t, func() bool { return running.Load() == AIConcurrency })
 	time.Sleep(50 * time.Millisecond)
@@ -122,28 +122,28 @@ func TestLanesDoNotBlockEachOther(t *testing.T) {
 	block := make(chan struct{})
 	defer close(block)
 	var aiDone atomic.Bool
-	queue.Handle(domain.JobKindProcessVersion, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
 		<-block
 		return nil
 	})
-	queue.Handle(domain.JobKindGenerateTasks, LaneAI, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindFollowUp, LaneAI, func(ctx context.Context, id int64) error {
 		aiDone.Store(true)
 		return nil
 	})
 	queue.Start(context.Background())
-	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindProcessVersion, ID: 1})
-	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindGenerateTasks, ID: 1})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: 1})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindFollowUp, ID: 1})
 	eventually(t, aiDone.Load)
 }
 
 func TestJobsQueuedBeforeStartRunAfterIt(t *testing.T) {
 	queue := started(t)
 	var ran atomic.Int64
-	queue.Handle(domain.JobKindGenerateTasks, LaneAI, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindFollowUp, LaneAI, func(ctx context.Context, id int64) error {
 		ran.Store(id)
 		return nil
 	})
-	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindGenerateTasks, ID: 9})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindFollowUp, ID: 9})
 	queue.Start(context.Background())
 	queue.Start(context.Background())
 	eventually(t, func() bool { return ran.Load() == 9 })
@@ -152,12 +152,12 @@ func TestJobsQueuedBeforeStartRunAfterIt(t *testing.T) {
 func TestTheSameWaitingJobIsQueuedOnce(t *testing.T) {
 	queue := started(t)
 	var runs atomic.Int32
-	queue.Handle(domain.JobKindGenerateTasks, LaneAI, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindFollowUp, LaneAI, func(ctx context.Context, id int64) error {
 		runs.Add(1)
 		return nil
 	})
 	for range 5 {
-		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindGenerateTasks, ID: 3})
+		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindFollowUp, ID: 3})
 	}
 	queue.Start(context.Background())
 	eventually(t, func() bool { return runs.Load() >= 1 })
@@ -197,7 +197,7 @@ func TestAPanicOrAnErrorDoesNotStopTheLane(t *testing.T) {
 	logs := captureLogs(t)
 	queue := started(t)
 	var after atomic.Bool
-	queue.Handle(domain.JobKindProcessVersion, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
 		switch id {
 		case 1:
 			panic("boom")
@@ -209,7 +209,7 @@ func TestAPanicOrAnErrorDoesNotStopTheLane(t *testing.T) {
 	})
 	queue.Start(context.Background())
 	for id := int64(1); id <= 3; id++ {
-		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindProcessVersion, ID: id})
+		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: id})
 	}
 	eventually(t, after.Load)
 	output := logs.String()
@@ -224,7 +224,7 @@ func TestEveryJobGetsItsOwnTrace(t *testing.T) {
 	queue := started(t)
 	var mu sync.Mutex
 	traces := map[string]bool{}
-	queue.Handle(domain.JobKindGenerateTasks, LaneAI, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindFollowUp, LaneAI, func(ctx context.Context, id int64) error {
 		mu.Lock()
 		defer mu.Unlock()
 		traces[trace.ID(ctx)] = true
@@ -232,7 +232,7 @@ func TestEveryJobGetsItsOwnTrace(t *testing.T) {
 	})
 	queue.Start(context.Background())
 	for id := int64(1); id <= 3; id++ {
-		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindGenerateTasks, ID: id})
+		queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindFollowUp, ID: id})
 	}
 	eventually(t, func() bool { mu.Lock(); defer mu.Unlock(); return len(traces) == 3 })
 	if traces[""] {
@@ -244,20 +244,20 @@ func TestStopCancelsTheRunningJobAndWaitsForIt(t *testing.T) {
 	queue := New()
 	entered := make(chan struct{})
 	var finished atomic.Bool
-	queue.Handle(domain.JobKindProcessVersion, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
 		close(entered)
 		<-ctx.Done()
 		finished.Store(true)
 		return ctx.Err()
 	})
 	var untouched atomic.Bool
-	queue.Handle(domain.JobKindGenerateTasks, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindFollowUp, LaneMedia, func(ctx context.Context, id int64) error {
 		untouched.Store(true)
 		return nil
 	})
 	queue.Start(context.Background())
-	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindProcessVersion, ID: 1})
-	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindGenerateTasks, ID: 1})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: 1})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindFollowUp, ID: 1})
 	<-entered
 	queue.Stop()
 	if !finished.Load() {
@@ -273,13 +273,13 @@ func TestAfterStopNewJobsAreDropped(t *testing.T) {
 	logs := captureLogs(t)
 	queue := New()
 	var ran atomic.Bool
-	queue.Handle(domain.JobKindProcessVersion, LaneMedia, func(ctx context.Context, id int64) error {
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
 		ran.Store(true)
 		return nil
 	})
 	queue.Start(context.Background())
 	queue.Stop()
-	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindProcessVersion, ID: 1})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: 1})
 	time.Sleep(30 * time.Millisecond)
 	if ran.Load() || !strings.Contains(logs.String(), "job dropped") {
 		t.Fatalf("dropped and logged: %s", logs.String())
@@ -305,5 +305,24 @@ func TestHandlingAnUnknownLanePanics(t *testing.T) {
 			t.Fatal("expected a panic")
 		}
 	}()
-	New().Handle(domain.JobKindProcessVersion, "gpu", func(context.Context, int64) error { return nil })
+	New().Handle(domain.JobKindPrepare, "gpu", func(context.Context, int64) error { return nil })
+}
+
+func TestTheClipsLaneRunsApartFromMedia(t *testing.T) {
+	queue := started(t)
+	release := make(chan struct{})
+	var clipDone atomic.Bool
+	queue.Handle(domain.JobKindPrepare, LaneMedia, func(ctx context.Context, id int64) error {
+		<-release
+		return nil
+	})
+	queue.Handle(domain.JobKindRenderClip, LaneClips, func(ctx context.Context, id int64) error {
+		clipDone.Store(true)
+		return nil
+	})
+	queue.Start(context.Background())
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindPrepare, ID: 1})
+	queue.Enqueue(context.Background(), domain.Job{Kind: domain.JobKindRenderClip, ID: 1})
+	eventually(t, clipDone.Load)
+	close(release)
 }

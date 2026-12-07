@@ -21,13 +21,13 @@ func cookie(r *http.Request, value string, expires time.Time) *http.Cookie {
 	}
 }
 
-func (m *Manager) Start(w http.ResponseWriter, r *http.Request, editorID int64) error {
+func (m *Manager) Start(w http.ResponseWriter, r *http.Request, accountID int64) error {
 	token, err := newToken()
 	if err != nil {
 		return err
 	}
 	expires := m.now().Add(Duration)
-	if err := m.store.Create(r.Context(), hashToken(token), editorID, expires); err != nil {
+	if err := m.store.Create(r.Context(), hashToken(token), accountID, expires); err != nil {
 		return err
 	}
 	http.SetCookie(w, cookie(r, token, expires))

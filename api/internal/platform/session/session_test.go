@@ -13,14 +13,14 @@ import (
 
 type users map[int64]Identity
 
-func (u users) lookup(_ context.Context, editorID int64) (Identity, bool, error) {
-	identity, found := u[editorID]
+func (u users) lookup(_ context.Context, accountID int64) (Identity, bool, error) {
+	identity, found := u[accountID]
 	return identity, found, nil
 }
 
 type storedSession struct {
 	hash      []byte
-	editorID  int64
+	accountID int64
 	expiresAt time.Time
 	revoked   bool
 }
@@ -31,11 +31,11 @@ type memoryStore struct {
 	err      error
 }
 
-func (s *memoryStore) Create(_ context.Context, tokenHash []byte, editorID int64, expiresAt time.Time) error {
+func (s *memoryStore) Create(_ context.Context, tokenHash []byte, accountID int64, expiresAt time.Time) error {
 	if s.err != nil {
 		return s.err
 	}
-	s.sessions = append(s.sessions, &storedSession{hash: tokenHash, editorID: editorID, expiresAt: expiresAt})
+	s.sessions = append(s.sessions, &storedSession{hash: tokenHash, accountID: accountID, expiresAt: expiresAt})
 	return nil
 }
 
@@ -45,7 +45,7 @@ func (s *memoryStore) Find(_ context.Context, tokenHash []byte) (int64, bool, er
 	}
 	for _, session := range s.sessions {
 		if bytes.Equal(session.hash, tokenHash) && !session.revoked && session.expiresAt.After(s.now()) {
-			return session.editorID, true, nil
+			return session.accountID, true, nil
 		}
 	}
 	return 0, false, nil
@@ -61,27 +61,27 @@ func (s *memoryStore) Revoke(_ context.Context, tokenHash []byte) error {
 }
 
 func ok(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("X-Editor", strconv.FormatInt(From(r.Context()).EditorID, 10))
+	w.Header().Set("X-Editor", strconv.FormatInt(From(r.Context()).AccountID, 10))
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func newManager() (*Manager, *memoryStore) {
 	store := &memoryStore{now: time.Now}
 	manager := NewManager(store, users{
-		1: {EditorID: 1},
-		2: {EditorID: 2},
+		1: {AccountID: 1},
+		2: {AccountID: 2},
 	}.lookup)
 	return manager, store
 }
 
-func login(t *testing.T, manager *Manager, editorID int64, forwardedHTTPS bool) *http.Cookie {
+func login(t *testing.T, manager *Manager, accountID int64, forwardedHTTPS bool) *http.Cookie {
 	t.Helper()
 	request := httptest.NewRequest(http.MethodPost, "/login", nil)
 	if forwardedHTTPS {
 		request.Header.Set("X-Forwarded-Proto", "https")
 	}
 	recorder := httptest.NewRecorder()
-	if err := manager.Start(recorder, request, editorID); err != nil {
+	if err := manager.Start(recorder, request, accountID); err != nil {
 		t.Fatalf("start session: %v", err)
 	}
 	cookies := recorder.Result().Cookies()
@@ -188,12 +188,12 @@ func TestStoreFailuresAreErrorsNotInvalidSessions(t *testing.T) {
 	}
 }
 
-func TestEditorIDReachesTheHandler(t *testing.T) {
+func TestAccountIDReachesTheHandler(t *testing.T) {
 	manager, _ := newManager()
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	request.AddCookie(login(t, manager, 1, false))
 	var seen int64
-	manager.Authenticate(func(_ http.ResponseWriter, r *http.Request) { seen = EditorID(r.Context()) })(httptest.NewRecorder(), request)
+	manager.Authenticate(func(_ http.ResponseWriter, r *http.Request) { seen = AccountID(r.Context()) })(httptest.NewRecorder(), request)
 	if seen != 1 {
 		t.Fatalf("the editor id reaches the handler, got %d", seen)
 	}

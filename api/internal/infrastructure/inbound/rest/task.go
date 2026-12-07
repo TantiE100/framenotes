@@ -2,147 +2,75 @@ package rest
 
 import (
 	"net/http"
-	"time"
+	"strconv"
 
-	"framenotes/api/internal/application/task"
-	"framenotes/api/internal/application/verification"
 	"framenotes/api/internal/domain"
 	"framenotes/api/internal/platform/httpx"
 )
 
-type verificationResponse struct {
-	ID           int64      `json:"id"`
-	Status       string     `json:"status"`
-	Verdict      *string    `json:"verdict"`
-	Explanation  *string    `json:"explanation"`
-	Confirmation *string    `json:"confirmation"`
-	ConfirmedBy  *string    `json:"confirmed_by"`
-	ConfirmedAt  *time.Time `json:"confirmed_at"`
+type taskInput struct {
+	Done *bool `json:"done"`
 }
 
-type taskResponse struct {
-	ID           int64                 `json:"id"`
-	Title        string                `json:"title"`
-	AtMs         int64                 `json:"at_ms"`
-	OriginNumber int                   `json:"origin_number"`
-	Status       string                `json:"status"`
-	Carried      bool                  `json:"carried"`
-	CommentIDs   []int64               `json:"comment_ids"`
-	Verification *verificationResponse `json:"verification"`
-}
-
-type taskBoardResponse struct {
-	TasksStatus      *string        `json:"tasks_status"`
-	Tasks            []taskResponse `json:"tasks"`
-	NoChangeComments []int64        `json:"no_change_comment_ids"`
-}
-
-func newTaskResponse(view domain.TaskView) taskResponse {
-	response := taskResponse{
-		ID: view.Task.ID, Title: view.Task.Title, AtMs: view.Task.AtMs, OriginNumber: view.OriginNumber,
-		Status: string(view.Status), Carried: view.Carried, CommentIDs: view.Task.CommentIDs,
-	}
-	if response.CommentIDs == nil {
-		response.CommentIDs = []int64{}
-	}
-	if verification := view.Verification; verification != nil {
-		response.Verification = &verificationResponse{
-			ID: verification.ID, Status: string(verification.Status), Verdict: nullable(string(verification.Verdict)),
-			Explanation: nullable(verification.Explanation), Confirmation: nullable(string(verification.Confirmation)),
-			ConfirmedBy: nullable(verification.ConfirmedBy), ConfirmedAt: verification.ConfirmedAt,
+func (a *API) listTasks(w http.ResponseWriter, r *http.Request) error {
+	query := r.URL.Query()
+	filter := domain.TaskFilter{Status: domain.TaskStatus(query.Get("status")), OwnerKey: query.Get("owner")}
+	if raw := query.Get("meeting_id"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			return invalidField("La reunión del filtro no es válida.", "meeting_id")
 		}
+		filter.MeetingID = id
 	}
-	return response
-}
-
-type TaskHandler struct {
-	tasks         *task.UseCase
-	verifications *verification.UseCase
-}
-
-func NewTaskHandler(tasks *task.UseCase, verifications *verification.UseCase) *TaskHandler {
-	return &TaskHandler{tasks: tasks, verifications: verifications}
-}
-
-func (h *TaskHandler) Board(w http.ResponseWriter, r *http.Request) error {
-	number, err := versionNumber(r)
+	views, err := a.Tasks.List(r.Context(), accountID(r), filter)
 	if err != nil {
 		return err
 	}
-	board, err := h.tasks.Board(r.Context(), accessFrom(r.Context()), number)
-	if err != nil {
-		return err
-	}
-	noChange := board.NoChangeComments
-	if noChange == nil {
-		noChange = []int64{}
-	}
-	return httpx.JSON(w, http.StatusOK, taskBoardResponse{
-		TasksStatus: nullable(string(board.TasksStatus)), Tasks: mapAll(board.Tasks, newTaskResponse), NoChangeComments: noChange,
-	})
+	return httpx.Items(w, tasksOf(views))
 }
 
-func (h *TaskHandler) Retry(w http.ResponseWriter, r *http.Request) error {
-	number, err := versionNumber(r)
+func (a *API) taskFilters(w http.ResponseWriter, r *http.Request) error {
+	filters, err := a.Tasks.Filters(r.Context(), accountID(r))
 	if err != nil {
 		return err
 	}
-	if err := h.tasks.Retry(r.Context(), accessFrom(r.Context()), number); err != nil {
-		return err
-	}
-	return httpx.NoContent(w)
+	return httpx.JSON(w, http.StatusOK, filtersOf(filters))
 }
 
-func (h *TaskHandler) Confirm(w http.ResponseWriter, r *http.Request) error {
-	number, err := versionNumber(r)
+func (a *API) updateTask(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "taskId", domain.ErrTaskNotFound)
 	if err != nil {
 		return err
 	}
-	id, err := httpx.PathInt(r, "taskId", domain.ErrTaskNotFound)
-	if err != nil {
-		return err
-	}
-	var input struct {
-		Confirmation string `json:"confirmation"`
-		Author       string `json:"author"`
-	}
+	var input taskInput
 	if err := httpx.DecodeJSON(r, &input); err != nil {
 		return err
 	}
-	view, err := h.tasks.Confirm(r.Context(), accessFrom(r.Context()), number, id, domain.Confirmation(input.Confirmation), input.Author)
+	if input.Done == nil {
+		return errBodyMissing
+	}
+	view, err := a.Tasks.SetDone(r.Context(), accountID(r), id, *input.Done)
 	if err != nil {
 		return err
 	}
-	return httpx.JSON(w, http.StatusOK, newTaskResponse(view))
+	return httpx.JSON(w, http.StatusOK, taskOf(view))
 }
 
-func (h *TaskHandler) RetryVerification(w http.ResponseWriter, r *http.Request) error {
-	number, err := versionNumber(r)
+func (a *API) searchLibrary(w http.ResponseWriter, r *http.Request) error {
+	page, err := a.Search.Search(r.Context(), accountID(r), r.URL.Query().Get("q"), r.URL.Query().Get("before"))
 	if err != nil {
 		return err
 	}
-	id, err := httpx.PathInt(r, "taskId", domain.ErrTaskNotFound)
-	if err != nil {
-		return err
+	items := make([]hitBody, 0, len(page.Items))
+	for _, hit := range page.Items {
+		items = append(items, hitOf(hit))
 	}
-	if err := h.verifications.Retry(r.Context(), accessFrom(r.Context()), number, id); err != nil {
-		return err
+	var next *string
+	if page.Next != "" {
+		next = &page.Next
 	}
-	return httpx.NoContent(w)
-}
-
-func (h *TaskHandler) Frame(w http.ResponseWriter, r *http.Request) error {
-	number, err := versionNumber(r)
-	if err != nil {
-		return err
-	}
-	id, err := httpx.PathInt(r, "taskId", domain.ErrTaskNotFound)
-	if err != nil {
-		return err
-	}
-	path, err := h.verifications.Frame(r.Context(), accessFrom(r.Context()), number, id, domain.FrameSide(r.PathValue("side")))
-	if err != nil {
-		return err
-	}
-	return serveFile(w, r, path, "frame.jpg")
+	return httpx.JSON(w, http.StatusOK, struct {
+		Items      []hitBody `json:"items"`
+		NextCursor *string   `json:"next_cursor"`
+	}{Items: items, NextCursor: next})
 }

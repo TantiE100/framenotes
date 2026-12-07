@@ -16,10 +16,6 @@ const (
 	statusUnavailable = "unavailable"
 )
 
-type Pinger interface {
-	Ping(ctx context.Context) error
-}
-
 type statusBody struct {
 	Status string `json:"status"`
 }

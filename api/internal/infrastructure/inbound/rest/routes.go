@@ -1,57 +1,81 @@
 package rest
 
-import "framenotes/api/internal/platform/httpx"
+import (
+	"net/http"
 
-type Handlers struct {
-	Health    *HealthHandler
-	Ready     *ReadyHandler
-	Auth      *AuthHandler
-	Project   *ProjectHandler
-	Version   *VersionHandler
-	Comment   *CommentHandler
-	Task      *TaskHandler
-	Assistant *AssistantHandler
+	"framenotes/api/internal/platform/httpx"
+)
+
+func NewRouter(dependencies Dependencies) http.Handler {
+	api := &API{Dependencies: dependencies, access: newAccess(dependencies.Sessions)}
+	router := httpx.NewRouter()
+	router.TranslateErrors(TranslateFailures)
+	api.register(router)
+	return router.Handler()
 }
 
-func RegisterRoutes(router *httpx.Router, access Access, h Handlers) {
-	router.Get("/health", h.Health.Get, access.probe)
-	router.Get("/ready", h.Ready.Get, access.probe)
+func (a *API) register(router *httpx.Router) {
+	probe, public, account, guest := a.access.probe, a.access.public, a.access.account, a.access.guest
+	health := NewHealthHandler()
+	ready := NewReadyHandler(a.Database)
+	router.Get("/health", health.Get, probe)
+	router.Get("/ready", ready.Get, probe)
 
-	router.Route("/auth", func(auth *httpx.Router) {
-		auth.Post("/login", h.Auth.Login, access.public)
-		auth.Post("/logout", h.Auth.Logout, access.public)
-		auth.Get("/me", h.Auth.Me, access.editor)
-	})
+	router.Post("/auth/signup", a.signup, public)
+	router.Post("/auth/login", a.login, public)
+	router.Post("/auth/logout", a.logout, public)
+	router.Get("/auth/me", a.me, account)
+	router.Get("/limits", a.limits, account)
 
-	router.Get("/projects", h.Project.List, access.editor)
-	router.Post("/projects", h.Project.Create, access.editor)
+	own := a.owned
+	router.Get("/meetings", a.listMeetings, account)
+	router.Post("/meetings", a.upload, a.access.upload)
+	router.Get("/meetings/{id}", a.getMeeting, account)
+	router.Patch("/meetings/{id}", a.renameMeeting, account)
+	router.Delete("/meetings/{id}", a.deleteMeeting, account)
+	router.Post("/meetings/{id}/retry", a.retryMeeting, account)
+	router.Get("/meetings/{id}/media", a.media(own), account)
+	router.Get("/meetings/{id}/poster", a.poster(own), account)
+	router.Get("/meetings/{id}/subtitles", a.subtitles(own), account)
+	router.Get("/meetings/{id}/transcript", a.transcript(own), account)
+	router.Patch("/meetings/{id}/segments/{segmentId}", a.updateSegment, account)
+	router.Get("/meetings/{id}/speakers", a.speakers(own, false), account)
+	router.Post("/meetings/{id}/speakers", a.createSpeaker, account)
+	router.Patch("/meetings/{id}/speakers/{speakerId}", a.renameSpeaker, account)
+	router.Post("/meetings/{id}/speakers/{speakerId}/suggestions/{suggestionId}/accept", a.acceptSuggestion, account)
+	router.Delete("/meetings/{id}/speakers/{speakerId}/suggestions/{suggestionId}", a.dismissSuggestion, account)
+	router.Get("/meetings/{id}/scenes", a.scenes(own), account)
+	router.Get("/meetings/{id}/scenes/{sceneId}/image", a.sceneImage(own, false), account)
+	router.Get("/meetings/{id}/scenes/{sceneId}/thumbnail", a.sceneImage(own, true), account)
+	router.Get("/meetings/{id}/notes", a.notes(own, false), account)
+	router.Post("/meetings/{id}/notes/regenerate", a.regenerateNotes, account)
+	router.Put("/meetings/{id}/share", a.shareMeeting, account)
+	router.Post("/meetings/{id}/ask", a.askMeeting, a.access.ask)
+	router.Get("/meetings/{id}/clips", a.listClips, account)
+	router.Post("/meetings/{id}/clips", a.createClip, a.access.clip)
+	router.Get("/meetings/{id}/clips/{clipId}", a.getClip, account)
+	router.Delete("/meetings/{id}/clips/{clipId}", a.deleteClip, account)
+	router.Get("/meetings/{id}/clips/{clipId}/video", a.clipVideo, account)
+	router.Put("/meetings/{id}/clips/{clipId}/share", a.shareClip, account)
 
-	router.Route("/projects/{id}", func(project *httpx.Router) {
-		registerShared(project, h, access.editorProject, access.assistant)
-		project.Post("/versions", h.Version.Upload, access.editorProject)
-		project.Post("/versions/{number}/tasks/retry", h.Task.Retry, access.editorProject)
-	})
+	router.Get("/tasks", a.listTasks, account)
+	router.Get("/tasks/filters", a.taskFilters, account)
+	router.Patch("/tasks/{taskId}", a.updateTask, account)
+	router.Get("/search", a.searchLibrary, account)
+	router.Post("/ask", a.askLibrary, a.access.ask)
+	router.Get("/ask/suggestions", a.askSuggestions, account)
 
-	router.Route("/reviews/{token}", func(review *httpx.Router) {
-		registerShared(review, h, access.review, access.assistant)
-		review.Post("/versions/{number}/comments", h.Comment.Create, access.review)
-		review.Put("/versions/{number}/comments/{commentId}", h.Comment.Update, access.review)
-		review.Delete("/versions/{number}/comments/{commentId}", h.Comment.Delete, access.review)
-		review.Post("/versions/{number}/decision", h.Version.Decide, access.review)
-		review.Put("/versions/{number}/tasks/{taskId}/confirmation", h.Task.Confirm, access.review)
-	})
-}
-
-func registerShared(base *httpx.Router, h Handlers, access httpx.Access, assistant httpx.Middleware) {
-	base.Get("/", h.Project.Detail, access)
-	base.Get("/versions/{number}", h.Version.Detail, access)
-	base.Get("/versions/{number}/video", h.Version.Video, access)
-	base.Get("/versions/{number}/poster", h.Version.Poster, access)
-	base.Get("/versions/{number}/subtitles", h.Version.Subtitles, access)
-	base.Get("/versions/{number}/transcript", h.Version.Transcript, access)
-	base.Get("/versions/{number}/comments", h.Comment.List, access)
-	base.Get("/versions/{number}/tasks", h.Task.Board, access)
-	base.Post("/versions/{number}/tasks/{taskId}/verification/retry", h.Task.RetryVerification, access)
-	base.Get("/versions/{number}/tasks/{taskId}/frames/{side}", h.Task.Frame, access)
-	base.Post("/assistant", h.Assistant.Ask, append(access[:len(access):len(access)], assistant))
+	shared := a.guestMeeting
+	router.Get("/shared/meetings/{token}", a.sharedMeeting, guest)
+	router.Get("/shared/meetings/{token}/media", a.media(shared), guest)
+	router.Get("/shared/meetings/{token}/poster", a.poster(shared), guest)
+	router.Get("/shared/meetings/{token}/subtitles", a.subtitles(shared), guest)
+	router.Get("/shared/meetings/{token}/transcript", a.transcript(shared), guest)
+	router.Get("/shared/meetings/{token}/speakers", a.speakers(shared, true), guest)
+	router.Get("/shared/meetings/{token}/scenes", a.scenes(shared), guest)
+	router.Get("/shared/meetings/{token}/scenes/{sceneId}/image", a.sceneImage(shared, false), guest)
+	router.Get("/shared/meetings/{token}/scenes/{sceneId}/thumbnail", a.sceneImage(shared, true), guest)
+	router.Get("/shared/meetings/{token}/notes", a.notes(shared, true), guest)
+	router.Get("/shared/clips/{token}", a.sharedClip, guest)
+	router.Get("/shared/clips/{token}/video", a.sharedClipVideo, guest)
 }

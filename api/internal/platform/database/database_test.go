@@ -14,7 +14,7 @@ func freshDatabase(t *testing.T) string {
 	return databasetest.NewURL(t)
 }
 
-func TestMigrateCreatesTheSchemaWithoutEditors(t *testing.T) {
+func TestMigrateCreatesTheSchemaWithoutAccounts(t *testing.T) {
 	databaseURL := freshDatabase(t)
 	version, err := database.Migrate(databaseURL, migrations.Files)
 	if err != nil {
@@ -33,15 +33,15 @@ func TestMigrateCreatesTheSchemaWithoutEditors(t *testing.T) {
 
 	var tables int
 	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'
-		AND table_name IN ('editor', 'session', 'project', 'version', 'comment', 'task', 'task_comment', 'verification', 'transcript_segment')`).Scan(&tables)
-	if tables != 9 {
-		t.Fatalf("expected 9 tables, got %d", tables)
+		AND table_name IN ('account', 'session', 'meeting', 'speaker', 'transcript_segment', 'speaker_suggestion', 'scene', 'chapter', 'decision', 'task', 'follow_up', 'clip')`).Scan(&tables)
+	if tables != 12 {
+		t.Fatalf("expected 12 tables, got %d", tables)
 	}
 
-	var editors int
-	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM editor`).Scan(&editors)
-	if editors != 0 {
-		t.Fatalf("migrations create no editors, got %d", editors)
+	var accounts int
+	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM account`).Scan(&accounts)
+	if accounts != 0 {
+		t.Fatalf("migrations create no accounts, got %d", accounts)
 	}
 }
 
@@ -59,7 +59,7 @@ func TestInTxRollsBackOnError(t *testing.T) {
 
 	failure := errors.New("abort")
 	err = db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := db.Conn(ctx).Exec(ctx, `INSERT INTO editor (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'hash')`); err != nil {
+		if _, err := db.Conn(ctx).Exec(ctx, `INSERT INTO account (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'hash')`); err != nil {
 			return err
 		}
 		return failure
@@ -68,18 +68,18 @@ func TestInTxRollsBackOnError(t *testing.T) {
 		t.Fatalf("expected the callback error, got %v", err)
 	}
 	var count int
-	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM editor`).Scan(&count)
+	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM account`).Scan(&count)
 	if count != 0 {
 		t.Fatalf("insert should have been rolled back, found %d rows", count)
 	}
 
 	if err := db.InTx(ctx, func(ctx context.Context) error {
-		_, err := db.Conn(ctx).Exec(ctx, `INSERT INTO editor (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'hash')`)
+		_, err := db.Conn(ctx).Exec(ctx, `INSERT INTO account (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'hash')`)
 		return err
 	}); err != nil {
 		t.Fatalf("commit: %v", err)
 	}
-	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM editor`).Scan(&count)
+	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM account`).Scan(&count)
 	if count != 1 {
 		t.Fatalf("expected committed row, found %d", count)
 	}
@@ -122,13 +122,13 @@ func TestNestedTransactionsJoinTheOuterOne(t *testing.T) {
 	abort := errors.New("abort")
 	db.InTx(ctx, func(ctx context.Context) error {
 		db.InTx(ctx, func(ctx context.Context) error {
-			_, err := db.Conn(ctx).Exec(ctx, `INSERT INTO editor (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'hash')`)
+			_, err := db.Conn(ctx).Exec(ctx, `INSERT INTO account (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'hash')`)
 			return err
 		})
 		return abort
 	})
 	var count int
-	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM editor`).Scan(&count)
+	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM account`).Scan(&count)
 	if count != 0 {
 		t.Fatal("an inner transaction commits only with the outer one")
 	}

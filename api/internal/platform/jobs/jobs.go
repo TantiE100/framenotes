@@ -18,6 +18,7 @@ type Lane string
 const (
 	LaneMedia Lane = "media"
 	LaneAI    Lane = "ai"
+	LaneClips Lane = "clips"
 )
 
 type Handler func(ctx context.Context, id int64) error
@@ -51,6 +52,7 @@ func New() *Queue {
 		lanes: map[Lane]*lane{
 			LaneMedia: newLane(1),
 			LaneAI:    newLane(AIConcurrency),
+			LaneClips: newLane(1),
 		},
 	}
 }

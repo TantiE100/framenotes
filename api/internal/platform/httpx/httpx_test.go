@@ -127,8 +127,8 @@ func TestUnknownRoutesAndMethodsAnswerJSON(t *testing.T) {
 		t.Fatalf("404: got %d %s", notFound.Code, notFound.Body.String())
 	}
 	notAllowed := serve(handler, http.MethodPut, "/known", "", nil)
-	if notAllowed.Code != http.StatusMethodNotAllowed || decodeError(t, notAllowed).Code != "method_not_allowed" {
-		t.Fatalf("405: got %d %s", notAllowed.Code, notAllowed.Body.String())
+	if notAllowed.Code != http.StatusBadRequest || decodeError(t, notAllowed).Code != "method_not_allowed" {
+		t.Fatalf("method not allowed: got %d %s", notAllowed.Code, notAllowed.Body.String())
 	}
 }
 

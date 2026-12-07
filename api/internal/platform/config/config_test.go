@@ -14,6 +14,8 @@ func setValidEnv(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "key")
 	t.Setenv("MEDIA_DIR", "/media")
 	t.Setenv("WHISPER_MODEL", "/models/model.bin")
+	t.Setenv("DIARIZATION_SEGMENTATION_MODEL", "/models/segmentation.onnx")
+	t.Setenv("DIARIZATION_EMBEDDING_MODEL", "/models/embedding.onnx")
 }
 
 func TestLoadValid(t *testing.T) {
@@ -22,7 +24,7 @@ func TestLoadValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.Port != 8080 || cfg.AnthropicAPIKey != "key" || cfg.MediaDir != "/media" || cfg.WhisperModel != "/models/model.bin" {
+	if cfg.Port != 8080 || cfg.AnthropicAPIKey != "key" || cfg.MediaDir != "/media" || cfg.WhisperModel != "/models/model.bin" || cfg.SegmentationModel != "/models/segmentation.onnx" || cfg.EmbeddingModel != "/models/embedding.onnx" {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 	if cfg.DatabaseURL != "postgres://framenotes_app:p%40ss%20word@database:5432/framenotes_db?sslmode=disable&statement_timeout=5000" {

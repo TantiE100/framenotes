@@ -122,7 +122,7 @@ func (f *fallbackWriter) WriteHeader(status int) {
 			WriteError(f.ResponseWriter, f.request, errRouteNotFound)
 			return
 		}
-		writeJSON(f.ResponseWriter, http.StatusMethodNotAllowed, ErrorBody{Error: errMethodNotAllowed.Message, Code: errMethodNotAllowed.Code})
+		WriteError(f.ResponseWriter, f.request, errMethodNotAllowed)
 		return
 	}
 	f.ResponseWriter.WriteHeader(status)

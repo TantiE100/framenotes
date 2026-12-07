@@ -39,6 +39,10 @@ func (rt *Router) Put(path string, handler HandlerFunc, access Access) {
 	rt.handle(http.MethodPut, path, handler, access)
 }
 
+func (rt *Router) Patch(path string, handler HandlerFunc, access Access) {
+	rt.handle(http.MethodPatch, path, handler, access)
+}
+
 func (rt *Router) Delete(path string, handler HandlerFunc, access Access) {
 	rt.handle(http.MethodDelete, path, handler, access)
 }

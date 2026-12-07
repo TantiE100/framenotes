@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -147,15 +146,4 @@ func (c *contract) validateSchema(t *testing.T, name string, value any) {
 	if err := schema.Value.VisitJSON(value); err != nil {
 		t.Fatalf("value against schema %s: %v\n%v", name, err, value)
 	}
-}
-
-func (c *contract) operationIDs() []string {
-	var ids []string
-	for _, item := range c.doc.Paths.Map() {
-		for _, operation := range item.Operations() {
-			ids = append(ids, operation.OperationID)
-		}
-	}
-	slices.Sort(ids)
-	return ids
 }

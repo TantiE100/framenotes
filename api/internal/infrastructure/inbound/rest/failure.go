@@ -20,7 +20,7 @@ var failureTypes = map[domain.ErrorKind]failure.Type{
 func TranslateFailures(err error) error {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		err = domain.ErrUploadTooLarge
+		err = domain.ErrMediaTooLarge
 	}
 	var known *domain.Error
 	if !errors.As(err, &known) {

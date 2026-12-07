@@ -2,271 +2,251 @@ package rest_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"net/url"
 	"strings"
-	"sync/atomic"
 	"testing"
 
-	"framenotes/api/internal/application/assistant"
-	"framenotes/api/internal/application/comment"
-	"framenotes/api/internal/application/editor"
-	"framenotes/api/internal/application/project"
-	"framenotes/api/internal/application/task"
-	"framenotes/api/internal/application/verification"
-	"framenotes/api/internal/application/version"
-	"framenotes/api/internal/domain"
-	"framenotes/api/internal/infrastructure/inbound/rest"
-	"framenotes/api/internal/infrastructure/outbound/filesystem"
-	"framenotes/api/internal/platform/httpx"
-	"framenotes/api/internal/platform/session"
+	"framenotes/api/internal/app"
 	"framenotes/api/internal/testsupport"
 )
 
-const (
-	editorEmail    = "ana@example.com"
-	editorPassword = "7Kq2mXr9TpV4wLz8NcBd"
-	videoContent   = "0123456789abcdefghijklmnopqrstuvwxyz"
-)
-
-type probe struct {
-	down atomic.Bool
-}
-
-func (p *probe) Ping(context.Context) error {
-	if p.down.Load() {
-		return errors.New("database down")
-	}
-	return nil
-}
-
-type server struct {
-	t        *testing.T
-	url      string
-	world    *testsupport.World
-	store    *filesystem.Store
-	limiters rest.Limiters
-	probe    *probe
-	clients  int
-}
-
-func newServer(t *testing.T) *server {
-	t.Helper()
-	world := testsupport.NewWorld()
-	store := filesystem.NewStore(t.TempDir())
-	world.Editors.Seed(domain.EditorProfile{Name: "Ana Rivera", Email: editorEmail}, testsupport.HashOf(editorPassword))
-
-	editors, err := editor.NewUseCase(world.Editors, world.Hasher, rand.Reader)
-	if err != nil {
-		t.Fatalf("new editor use case: %v", err)
-	}
-	projects := project.NewUseCase(world.Projects, world.Versions, rand.Reader)
-	versions := version.NewUseCase(version.Dependencies{
-		Transactor: world.Transactor, Projects: world.Projects, Versions: world.Versions, Comments: world.Comments,
-		Tasks: world.Tasks, Verifications: world.Verifications, Transcripts: world.Transcripts,
-		Media: store, Processor: world.Processor, Transcriber: world.Transcriber, Queue: world.Queue,
-	})
-	comments := comment.NewUseCase(comment.Dependencies{Transactor: world.Transactor, Projects: world.Projects, Versions: world.Versions, Comments: world.Comments})
-	tasks := task.NewUseCase(task.Dependencies{
-		Transactor: world.Transactor, Projects: world.Projects, Versions: world.Versions, Comments: world.Comments,
-		Tasks: world.Tasks, Verifications: world.Verifications, Media: store, Processor: world.Processor,
-		Writer: world.Writer, Queue: world.Queue,
-	})
-	checks := verification.NewUseCase(verification.Dependencies{
-		Transactor: world.Transactor, Versions: world.Versions, Comments: world.Comments, Tasks: world.Tasks,
-		Verifications: world.Verifications, Transcripts: world.Transcripts, Media: store, Processor: world.Processor,
-		Verifier: world.Verifier, Queue: world.Queue,
-	})
-	assistants := assistant.NewUseCase(assistant.Dependencies{
-		Projects: world.Projects, Versions: world.Versions, Comments: world.Comments, Tasks: world.Tasks,
-		Verifications: world.Verifications, Transcripts: world.Transcripts, Assistant: world.Assistant,
-	})
-	sessions := session.NewManager(world.Sessions, rest.NewSessionLookup(editors))
-	limiters := rest.NewLimiters()
-	available := &probe{}
-	router := httpx.NewRouter()
-	router.TranslateErrors(rest.TranslateFailures)
-	rest.RegisterRoutes(router, rest.NewAccess(sessions, limiters, projects), rest.Handlers{
-		Health:    rest.NewHealthHandler(),
-		Ready:     rest.NewReadyHandler(available),
-		Auth:      rest.NewAuthHandler(editors, sessions, limiters.Logins),
-		Project:   rest.NewProjectHandler(projects),
-		Version:   rest.NewVersionHandler(versions),
-		Comment:   rest.NewCommentHandler(comments),
-		Task:      rest.NewTaskHandler(tasks, checks),
-		Assistant: rest.NewAssistantHandler(assistants),
-	})
-	httpServer := httptest.NewServer(router.Handler())
-	t.Cleanup(httpServer.Close)
-	return &server{t: t, url: httpServer.URL, world: world, store: store, limiters: limiters, probe: available}
-}
-
-func (s *server) readyVersion(projectID int64, number int) domain.Version {
-	s.t.Helper()
-	version := s.world.ReadyVersion(projectID, number)
-	s.write(s.store.VideoPath(version.ID), videoContent)
-	s.write(s.store.PosterPath(version.ID), "poster-bytes")
-	return version
-}
-
-func (s *server) write(path, content string) {
-	s.t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		s.t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o640); err != nil {
-		s.t.Fatal(err)
-	}
+type harness struct {
+	t      *testing.T
+	env    *testsupport.Env
+	server *httptest.Server
+	app    *app.App
 }
 
 type client struct {
-	s    *server
+	h    *harness
 	http *http.Client
 	ip   string
 }
 
-type response struct {
+type result struct {
 	status int
 	header http.Header
-	raw    []byte
-	body   map[string]any
-	items  []any
+	body   []byte
 }
 
-func (s *server) client() *client {
-	jar, _ := cookiejar.New(nil)
-	s.clients++
-	return &client{s: s, http: &http.Client{Jar: jar}, ip: fmt.Sprintf("198.51.%d.%d", s.clients/250, s.clients%250+1)}
+func (r result) json(t *testing.T) map[string]any {
+	t.Helper()
+	var decoded map[string]any
+	if err := json.Unmarshal(r.body, &decoded); err != nil {
+		t.Fatalf("body %q is not a JSON object: %v", r.body, err)
+	}
+	return decoded
 }
 
-func (s *server) editor() *client {
-	c := s.client()
-	c.mustDo(http.MethodPost, "/auth/login", map[string]string{"email": editorEmail, "password": editorPassword}, http.StatusOK)
-	return c
+func (r result) code(t *testing.T) string {
+	t.Helper()
+	code, _ := r.json(t)["code"].(string)
+	return code
 }
 
-func (c *client) request(method, path string, payload []byte, header map[string]string) *http.Request {
-	request, _ := http.NewRequest(method, c.s.url+path, bytes.NewReader(payload))
-	request.Header.Set("X-Forwarded-For", c.ip)
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	env := testsupport.NewEnv(t)
+	application, err := app.New(app.Dependencies{
+		DB: env.DB, Store: env.Store, Processor: env.Processor, Diarizer: env.Diarizer, Transcriber: env.Transcriber,
+		Describer: env.Describer, Writer: env.Writer, Finder: env.Finder, Answerer: env.Answerer, Hasher: env.Hasher,
+		Random: rand.Reader, Now: env.Clock,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(application.Handler())
+	t.Cleanup(server.Close)
+	return &harness{t: t, env: env, server: server, app: application}
+}
+
+type forwardedIP struct {
+	base http.RoundTripper
+	ip   string
+}
+
+func (f forwardedIP) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("X-Forwarded-For", f.ip)
+	return f.base.RoundTrip(r)
+}
+
+func (h *harness) client(ip string) *client {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return &client{h: h, ip: ip, http: &http.Client{Jar: jar, Transport: forwardedIP{base: http.DefaultTransport, ip: ip}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+}
+
+func (c *client) send(request *http.Request, body []byte, expectation specification, streaming bool) result {
+	t := c.h.t
+	t.Helper()
+	checked := spec.check(request, body)
+	spec.expect(t, expectation, checked, request.Method, request.URL.Path)
+	response, err := c.http.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	raw, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Header.Get("X-Request-ID") == "" {
+		t.Fatalf("%s %s answered without X-Request-ID", request.Method, request.URL.Path)
+	}
+	spec.response(t, checked, response.StatusCode, response.Header, raw, streaming)
+	return result{status: response.StatusCode, header: response.Header, body: raw}
+}
+
+func (c *client) call(method, path string, payload any, headers ...string) result {
+	t := c.h.t
+	t.Helper()
+	var body []byte
+	if payload != nil {
+		switch value := payload.(type) {
+		case string:
+			body = []byte(value)
+		default:
+			var err error
+			if body, err = json.Marshal(value); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	request, err := http.NewRequest(method, c.h.server.URL+path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if payload != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	for name, value := range header {
-		request.Header.Set(name, value)
+	for index := 0; index+1 < len(headers); index += 2 {
+		request.Header.Set(headers[index], headers[index+1])
 	}
-	return request
+	return c.send(request, body, specAny, strings.HasSuffix(path, "/subtitles"))
 }
 
-func encodeBody(body any) []byte {
-	switch typed := body.(type) {
-	case nil:
-		return nil
-	case string:
-		return []byte(typed)
-	case []byte:
-		return typed
-	default:
-		encoded, _ := json.Marshal(typed)
-		return encoded
-	}
-}
-
-func (c *client) sendExpecting(expectation specification, method, path string, body any, header map[string]string) response {
-	c.s.t.Helper()
-	payload := encodeBody(body)
-	request := c.request(method, path, payload, header)
-	checked := spec.check(request, payload)
-	spec.expect(c.s.t, expectation, checked, method, path)
-	raw, err := c.http.Do(request)
-	if err != nil {
-		c.s.t.Fatalf("%s %s: %v", method, path, err)
-	}
-	defer raw.Body.Close()
-	answer, err := io.ReadAll(raw.Body)
-	if err != nil {
-		c.s.t.Fatalf("%s %s: read the answer: %v", method, path, err)
-	}
-	contentType := raw.Header.Get("Content-Type")
-	structured := strings.HasPrefix(contentType, "application/json")
-	if expectation != specUnlisted || structured {
-		spec.response(c.s.t, checked, raw.StatusCode, raw.Header, answer, !structured)
-	}
-	result := response{status: raw.StatusCode, header: raw.Header, raw: answer}
-	if structured {
-		var decoded map[string]any
-		json.Unmarshal(answer, &decoded)
-		result.body = decoded
-		if items, ok := decoded["items"].([]any); ok {
-			result.items = items
-		}
-	}
-	return result
-}
-
-func (c *client) do(method, path string, body any) response {
-	c.s.t.Helper()
-	return c.sendExpecting(specValid, method, path, body, nil)
-}
-
-func (c *client) doInvalid(method, path string, body any) response {
-	c.s.t.Helper()
-	return c.sendExpecting(specInvalid, method, path, body, nil)
-}
-
-func (c *client) doUnlisted(method, path string) response {
-	c.s.t.Helper()
-	return c.sendExpecting(specUnlisted, method, path, nil, nil)
-}
-
-func (c *client) doWith(method, path string, body any, header map[string]string) response {
-	c.s.t.Helper()
-	return c.sendExpecting(specValid, method, path, body, header)
-}
-
-func (c *client) mustDo(method, path string, body any, status int) response {
-	c.s.t.Helper()
-	got := c.do(method, path, body)
+func (c *client) expect(method, path string, payload any, status int, code string) result {
+	t := c.h.t
+	t.Helper()
+	got := c.call(method, path, payload)
 	if got.status != status {
-		c.s.t.Fatalf("%s %s: expected %d, got %d %s", method, path, status, got.status, got.raw)
+		t.Fatalf("%s %s = %d, want %d: %s", method, path, got.status, status, got.body)
+	}
+	if code != "" && got.code(t) != code {
+		t.Fatalf("%s %s code = %q, want %q: %s", method, path, got.code(t), code, got.body)
 	}
 	return got
 }
 
-func (c *client) upload(path, filename, content string) response {
-	c.s.t.Helper()
-	var payload bytes.Buffer
-	writer := multipart.NewWriter(&payload)
-	part, _ := writer.CreateFormFile("file", filename)
-	part.Write([]byte(content))
-	writer.Close()
-	return c.doWith(http.MethodPost, path, payload.Bytes(), map[string]string{"Content-Type": writer.FormDataContentType()})
-}
-
-func expectError(t *testing.T, got response, status int, code string) {
+func (c *client) ok(method, path string, payload any) map[string]any {
+	t := c.h.t
 	t.Helper()
-	if got.status != status || got.body["code"] != code || got.body["error"] == "" {
-		t.Fatalf("expected %d %s with a message, got %d %s", status, code, got.status, got.raw)
+	got := c.call(method, path, payload)
+	if got.status < 200 || got.status > 299 {
+		t.Fatalf("%s %s = %d: %s", method, path, got.status, got.body)
 	}
+	if len(got.body) == 0 {
+		return nil
+	}
+	return got.json(t)
 }
 
-func (s *server) project(name string) (domain.Project, string, string) {
-	s.t.Helper()
-	token, err := domain.NewReviewToken(rand.Reader)
+func (c *client) stream(path string, payload any) result {
+	t := c.h.t
+	t.Helper()
+	body, err := json.Marshal(payload)
 	if err != nil {
-		s.t.Fatal(err)
+		t.Fatal(err)
 	}
-	project := s.world.Projects.Add(domain.Project{Name: name, Client: "Andina Films", ReviewToken: token, CreatedBy: 1})
-	return project, fmt.Sprintf("/projects/%d", project.ID), "/reviews/" + token
+	request, err := http.NewRequest(http.MethodPost, c.h.server.URL+path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	return c.send(request, body, specValid, true)
 }
 
-var errUnavailable = errors.New("store unavailable")
+func (c *client) upload(fields map[string]string, filename, content string) result {
+	t := c.h.t
+	t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for _, name := range []string{"title", "source"} {
+		if value, found := fields[name]; found {
+			if err := writer.WriteField(name, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if filename != "" {
+		part, err := writer.CreateFormFile("file", filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	request, err := http.NewRequest(http.MethodPost, c.h.server.URL+"/meetings", bytes.NewReader(body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	return c.send(request, body.Bytes(), specAny, false)
+}
+
+func (c *client) signup(email string) map[string]any {
+	c.h.t.Helper()
+	return c.ok(http.MethodPost, "/auth/signup", map[string]string{"name": "Ana", "email": email, "password": "secret-123"})
+}
+
+func (h *harness) cookie(c *client) string {
+	u, _ := url.Parse(h.server.URL)
+	for _, cookie := range c.http.Jar.Cookies(u) {
+		if cookie.Name == "session" {
+			return cookie.Value
+		}
+	}
+	return ""
+}
+
+func asText(raw []byte) string {
+	return strings.TrimSpace(string(raw))
+}
+
+func (c *client) unlisted(method, path string) result {
+	t := c.h.t
+	t.Helper()
+	request, err := http.NewRequest(method, c.h.server.URL+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.send(request, nil, specUnlisted, false)
+}
+
+func jsonDecode(text string, target any) error {
+	return json.Unmarshal([]byte(text), target)
+}
+
+func (c *client) raw(method, path string) result {
+	t := c.h.t
+	t.Helper()
+	request, err := http.NewRequest(method, c.h.server.URL+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.send(request, nil, specAny, strings.HasSuffix(path, "/subtitles"))
+}
