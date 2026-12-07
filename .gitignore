@@ -1,2 +1,9 @@
 .env
 api/.cache/
+web/node_modules/
+web/dist/
+web/.angular/
+web/test-results/
+web/playwright-report/
+web/e2e/screenshots/
+web/e2e/.media/

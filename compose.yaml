@@ -46,7 +46,8 @@ services:
   proxy:
     container_name: framenotes-proxy
     build:
-      context: ./infra/caddy
+      context: .
+      dockerfile: infra/caddy/Dockerfile
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

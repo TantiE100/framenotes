@@ -14,3 +14,4 @@ logs:
 check:
 	docker compose up -d --build --wait database
 	$(MAKE) -C api check
+	$(MAKE) -C web check
