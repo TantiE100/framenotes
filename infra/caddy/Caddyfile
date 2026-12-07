@@ -1,11 +1,13 @@
 {$SITE_ADDRESS}
 
+encode zstd gzip
+
 header {
 	X-Content-Type-Options nosniff
 	X-Frame-Options DENY
 	Referrer-Policy no-referrer
-	Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
-	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+	Permissions-Policy "camera=(), microphone=(), display-capture=(), geolocation=()"
+	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
 	-Server
 }
 

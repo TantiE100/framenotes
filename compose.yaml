@@ -19,7 +19,8 @@ services:
     networks:
       - front
       - data
-    mem_limit: 3g
+      - render
+    mem_limit: 1g
     logging: *logging
     environment:
       PORT: 8080
@@ -28,12 +29,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-      MEDIA_DIR: /srv/media
-      WHISPER_MODEL: /models/ggml-small-q5_1.bin
-      DIARIZATION_SEGMENTATION_MODEL: /models/segmentation.onnx
-      DIARIZATION_EMBEDDING_MODEL: /models/embedding.onnx
+      FILES_DIR: /srv/files
+      RENDER_URL: http://render:8080
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
     volumes:
-      - media:/srv/media
+      - files:/srv/files
     tmpfs:
       - /tmp
     depends_on:
@@ -44,6 +44,24 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
+  render:
+    container_name: framenotes-render
+    build:
+      context: .
+      dockerfile: render/Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - render
+    mem_limit: 1g
+    logging: *logging
 
   proxy:
     container_name: framenotes-proxy
@@ -115,9 +133,11 @@ services:
 networks:
   front:
   data:
+  render:
+    internal: true
 
 volumes:
   database:
-  media:
+  files:
   proxy_data:
   proxy_config:

@@ -89,7 +89,7 @@ pnpm start
 
 ## Trabajar en render
 
-Desde `render/`: `pnpm install`, `pnpm test` (Vitest: conversión de medidas a puntos, armado del PPTX y metadatos del PDF) y `pnpm start` con `RENDER_PAGE_DIR` apuntando a `../web/dist` después de `pnpm build` en la web. `pnpm e2e` exporta una presentación de prueba a PDF y PPTX, abre el PPTX con `python-pptx` (cantidad, textos editables, notas e imágenes) y lo convierte con LibreOffice para compararlo contra el PDF.
+Desde `render/`: `pnpm install`, `pnpm test` (Vitest: conversión de medidas a puntos, armado del PPTX y metadatos del PDF) y `pnpm start` con `PORT` y `RENDER_PAGE_DIR` apuntando a `../web/dist` después de `pnpm build` en la web. `pnpm e2e` (con las mismas variables y, si no hay Chromium de Playwright, `CHROMIUM_CHANNEL=chrome`) levanta el servicio, exporta una presentación de prueba (`e2e/deck.json`) a PDF y PPTX en `out/` y comprueba páginas, metadatos, textos editables, notas e imágenes; `soffice --convert-to pdf out/deck.pptx` sirve para compararlo a ojo contra el PDF.
 
 ## Probar la API sin la web
 
@@ -118,3 +118,12 @@ curl -b jar -N http://localhost:8080/api/presentations/1/runs/1/events
 - Sin valores por defecto de configuración: si falta una variable, el servicio falla al arrancar. `compose.yaml` y `.env` llevan solo infraestructura y secretos; las reglas de la aplicación son constantes del código.
 - Cada hecho vive en un solo documento; los demás lo enlazan.
 - `contract/http.yaml` se actualiza en el mismo cambio que las rutas; la prueba de contrato falla si divergen.
+
+## Estado de la API al cierre
+
+- La semilla es código Go: un modelo guionado (`seed.Script`) maneja la caja de herramientas real, así que las cifras de las presentaciones demo están verificadas. Los ejemplos de `/examples` son estáticos (`seed.Examples`).
+- El servicio `render` se llama con `POST {RENDER_URL}/pdf` y `/pptx`, cuerpo `{title, author, theme, slides, images}` con las imágenes como data URL por id de recurso; la respuesta es el archivo.
+- La cobertura se mide con un perfil unido de todos los paquetes (`-coverpkg=./internal/...`), tomando el máximo por bloque.
+- Las pruebas inyectan fallos de base de datos (`testsupport.Faults`) y relajan los límites de tasa (`RelaxedLimits`) solo en el entorno de pruebas.
+- Dos hojas del mismo Excel necesitan dos subidas, porque adjuntar mueve el archivo.
+- Las evals (`make evals`, `api/evals/cases.json`, 8 casos) requieren una `ANTHROPIC_API_KEY` válida; la clave de este entorno devolvió 401, así que no hay puntaje registrado.
