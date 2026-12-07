@@ -1,74 +1,99 @@
 openapi: 3.1.0
 info:
   title: Framenotes API
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    Lo que la web le pide a la API y lo que recibe. Las formas de cada pedido y respuesta están en las rutas y en `components`; esta descripción agrega las convenciones, los errores, el acceso y el asistente en streaming.
+    Lo que la web le pide a la API y lo que recibe. Las formas de cada pedido y respuesta están en las rutas y en `components`; esta descripción agrega las convenciones, el acceso, los errores y Preguntar en streaming. Cómo está hecha la API por dentro está en `docs/api.md`; los límites con su porqué, en `docs/arquitectura.md`.
 
     ## Convenciones
 
     - **Prefijo `/api`.** Las rutas van sin prefijo, como las ve la API. Caddy sirve la API bajo `/api` y lo quita antes de reenviar el pedido, así que la web llama a `/api/...`. Los enlaces que devuelve la API, como `Location`, ya llevan `/api`.
-    - **Campos:** en inglés y en `snake_case`. Los mensajes para personas, en español; los códigos (`code`, `status`, `decision`), en inglés.
-    - **Cuerpo:** los métodos que cambian datos envían JSON con `Content-Type: application/json`, salvo la subida de una versión, que es `multipart/form-data`. Un campo desconocido es `400 invalid_data`.
-    - **Listas:** `{"items": [...]}`, nunca un arreglo suelto. **Creación:** `201` con `Location`; la subida de una versión responde `202` porque se procesa en segundo plano. **Sin contenido:** `204`.
+    - **Campos:** en inglés y en `snake_case`. Los mensajes para personas, en español; los códigos (`code`, `status`, `stage`), en inglés.
+    - **Cuerpo:** los métodos que cambian datos envían JSON con `Content-Type: application/json`, salvo la subida de una grabación, que es `multipart/form-data`. Un campo desconocido es `400 invalid_data`.
+    - **Listas:** `{"items": [...]}`, nunca un arreglo suelto. Las listas que se paginan agregan `next_cursor`: si no es `null`, se envía como `before` para pedir la página siguiente; es opaco.
+    - **Creación:** `201` con `Location`; lo que se procesa en segundo plano (un clip, un reintento, regenerar las notas) responde `202`. **Sin contenido:** `204`.
     - **Campos nulos:** un campo que puede valer `null` viene siempre, con `null`; nunca falta.
-    - **Momentos:** RFC 3339 en UTC; la web los muestra en `America/La_Paz`.
-    - **Tiempo en el video:** los comentarios se anclan a un cuadro (`frame`, empezando en 0); los tiempos de tareas y transcripción van en milisegundos (`at_ms`, `start_ms`, `end_ms`).
+    - **Momentos:** RFC 3339 en UTC; la web los muestra en `America/La_Paz`. Las fechas sin hora (`due_on`) van como `YYYY-MM-DD`.
+    - **Tiempo en la grabación:** siempre en milisegundos desde el inicio (`at_ms`, `start_ms`, `end_ms`).
+    - **Posiciones en un texto:** `highlights` cuenta en unidades UTF-16, como `String.prototype.slice` de JavaScript.
+    - **Hablantes en los textos de la IA:** la API ya reemplaza cada hablante por su nombre actual; la web nunca ve marcadores.
     - **Cada respuesta lleva `X-Request-ID`**, el mismo que aparece como `trace_id` en el log de la API.
-
-    ## Dos raíces
-
-    Las rutas compartidas existen bajo `/projects/{id}` (el editor, con sesión) y bajo `/reviews/{token}` (el cliente, con el token del link de revisión). En el contrato aparecen una vez por raíz, con el sufijo `Editor` o `Review` en su `operationId`. Lo que cada actor puede hacer lo decide la API y lo informa en `can`; la web nunca lo deduce.
 
     ## Acceso
 
-    - **Público:** sin sesión, con un límite de pedidos por IP.
-    - **Editor:** sesión válida (cookie `session`); límite por editor.
-    - **Review:** token de revisión válido en la ruta; límite por IP.
-    - **Shared:** editor o cliente, según la raíz.
+    | Nivel | Rutas | Cómo entra |
+    |---|---|---|
+    | Público | `/health`, `/ready`, `/auth/signup`, `/auth/login`, `/auth/logout` | Sin sesión, con un límite de pedidos por IP |
+    | Usuario | El resto, salvo `/shared/...` | Cookie `session` válida; límite por usuario |
+    | Invitado | `/shared/meetings/{token}/...` y `/shared/clips/{token}/...` | El token del link en la ruta; límite por IP; solo `GET` |
 
-    Un token que no corresponde a ningún proyecto es `404 review_link_invalid`. Un editor que pide un proyecto que no existe recibe `404 project_not_found`.
+    Un usuario solo ve lo suyo: una reunión, un fragmento, una tarea o un clip de otro usuario responde `404` con el mismo código que si no existiera (`meeting_not_found`, `task_not_found`...). Un token desactivado, cambiado o inventado responde `404 share_link_invalid`. El link de una reunión no abre sus clips, y el de un clip no abre su reunión.
+
+    Lo que el usuario puede hacer con una reunión según su estado lo informa `can`; la web nunca lo deduce.
 
     ## Errores
 
-    Toda respuesta de error tiene la forma `{"error": "La ronda ya está cerrada.", "code": "round_closed"}`; `error` es para mostrar y `code` para que la web decida qué hacer. Si el error es de un dato del pedido, trae `field` con su nombre.
+    Toda respuesta de error tiene la forma `{"error": "Esta reunión todavía se está procesando.", "code": "meeting_processing"}`; `error` es para mostrar y `code` para que la web decida qué hacer. Si el error es de un dato del pedido, trae `field` con su nombre, para mostrarlo bajo ese campo.
 
     | Estado | `code` | Cuándo |
     |---|---|---|
-    | 400 | `invalid_data` | Un dato no es válido. El mensaje dice cuál |
-    | 400 | `body_type` | El cuerpo no es JSON ni un formulario de archivo |
+    | 400 | `invalid_data` | Un dato no es válido. El mensaje dice cuál y `field` dónde |
+    | 400 | `body_type` | El cuerpo no es JSON ni un formulario con archivo |
     | 400 | `method_not_allowed` | La ruta existe con otro método |
-    | 401 | `invalid_session` | No hay sesión, o se invalidó |
+    | 401 | `invalid_session` | No hay sesión, o se cerró o venció |
     | 401 | `invalid_credentials` | Correo o contraseña incorrectos |
-    | 403 | `forbidden` | El actor no puede hacer esto (por ejemplo, el editor comentando) |
-    | 403 | `cross_origin` | El pedido viene de otro sitio |
-    | 404 | `not_found`, `project_not_found`, `review_link_invalid`, `version_not_found`, `comment_not_found`, `task_not_found`, `verification_not_found`, `frame_missing`, `media_missing` | No existe |
-    | 409 | `project_approved`, `version_processing`, `upload_not_allowed`, `tasks_not_ready`, `version_not_latest`, `version_approved`, `round_closed`, `no_changes_to_request`, `tasks_not_retryable`, `verification_not_retryable`, `email_taken` | Choca con el estado actual |
+    | 403 | `cross_origin` | El pedido que cambia datos viene de otro sitio |
+    | 404 | `not_found`, `meeting_not_found`, `share_link_invalid`, `segment_not_found`, `speaker_not_found`, `suggestion_not_found`, `scene_not_found`, `task_not_found`, `clip_not_found`, `media_missing` | No existe, o no es del usuario |
+    | 409 | `email_taken`, `meeting_processing`, `meeting_not_failed`, `transcript_not_ready`, `notes_unavailable`, `clip_not_ready` | Choca con el estado actual |
     | 429 | `rate_limited` | Demasiados pedidos. Viene con `Retry-After` en segundos |
-    | 503 | `unavailable`, `assistant_failed` | La IA o el procesamiento no pudo; se puede reintentar |
+    | 503 | `ai_unavailable`, `unavailable` | La IA o un servicio no respondió; se puede reintentar |
     | 500 | `internal_error` | Falla de la API. El `X-Request-ID` permite encontrarla en el log |
 
-    ## Asistente: `POST {base}/assistant`
+    ## Procesamiento
 
-    Responde con Server-Sent Events (`text/event-stream`). Los errores de validación del pedido llegan como una respuesta JSON normal, antes de abrir el stream; una falla durante la respuesta llega como evento `error`.
+    Una reunión se procesa en cinco etapas públicas, en este orden: `prepare` (preparar), `diarize` (separar hablantes, que además detecta dónde hay voz), `transcribe` (transcribir), `scenes` (detectar escenas y describirlas) y `notes` (redactar las notas y revisar las tareas abiertas). `stages` trae las cinco en ese orden con su estado; una etapa que no aplica (escenas en una grabación de solo audio; transcripción y notas en una sin voz) viene como `skipped`. Mientras `status` sea `processing`, la web vuelve a pedir `GET /meetings/{id}` cada 2 segundos. Lo que ya existe se puede pedir aunque sigan etapas: el video desde que termina `prepare` y la transcripción, con sus hablantes, desde que termina `transcribe`.
+
+    ## Preguntar: `POST /meetings/{id}/ask` y `POST /ask`
+
+    Responde con Server-Sent Events (`text/event-stream`). Los errores del pedido llegan como una respuesta JSON normal, antes de abrir el stream; una falla durante la respuesta llega como evento `error`.
 
     | `event` | `data` | Qué hace la web |
     |---|---|---|
-    | `delta` | `{"text": "..."}` | Agrega el texto a la respuesta que muestra |
+    | `citation` | `{"marker": "[Revisión trimestral · 12:34]", "meeting_id": 7, "meeting_title": "Revisión trimestral", "at_ms": 754000, "scene_id": 31}` | Guarda la cita; cuando el texto contiene `marker`, lo muestra como ficha con la miniatura de `scene_id` (si no es `null`) y el tiempo, que abre la reunión en `at_ms` |
+    | `delta` | `{"text": "..."}` | Agrega el texto a la respuesta |
     | `done` | `{}` | La respuesta terminó |
-    | `error` | `{"error": "...", "code": "..."}` | Muestra el mensaje; la conversación puede reintentarse |
+    | `error` | `{"error": "...", "code": "..."}` | Muestra el mensaje y ofrece reenviar la misma conversación |
 
-    Límite: 10 preguntas por minuto por proyecto, y una conversación de hasta 40 mensajes de 2000 caracteres cada uno.
+    - Cada `citation` llega antes del `delta` que contiene su `marker`. La API solo deja pasar citas que apuntan a una reunión del contexto y a un momento dentro de su duración; una cita inventada se quita del texto antes de enviarlo.
+    - La web envía la conversación completa en cada pregunta; la API no la guarda.
+    - Límites: 10 preguntas por minuto por usuario y una conversación de hasta 40 mensajes de 2000 caracteres cada uno.
 servers:
   - url: /api
 tags:
   - name: Health
+    description: Si el proceso vive y si la base responde
   - name: Session
-  - name: Projects
-  - name: Versions
-  - name: Comments
+    description: Cuenta y sesión
+  - name: Meetings
+    description: Biblioteca, subida, procesamiento, archivos y link de una reunión
+  - name: Transcript
+    description: Fragmentos con sus palabras, corrección y subtítulos
+  - name: Speakers
+    description: Nombres de los hablantes y sugerencias de la IA
+  - name: Scenes
+    description: Cambios de pantalla con su descripción
+  - name: Notes
+    description: Resumen, capítulos, decisiones y tareas de una reunión
   - name: Tasks
-  - name: Assistant
+    description: Pendientes de todas las reuniones
+  - name: Search
+    description: Búsqueda en toda la biblioteca
+  - name: Ask
+    description: Preguntas a la IA en streaming
+  - name: Clips
+    description: Tramos con subtítulos y su link
+  - name: Shared
+    description: Lo que ve el invitado con un link
 security:
   - sessionCookie: []
 paths:
@@ -88,8 +113,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
-              example:
-                status: ok
+              example: {status: ok}
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /ready:
@@ -109,10 +133,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
-              example:
-                status: ok
+              example: {status: ok}
         "503":
-          description: PostgreSQL does not answer in 1 s. The body has status unavailable.
+          description: PostgreSQL does not answer in 1 s
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
@@ -120,16 +143,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
-              example:
-                status: unavailable
+              example: {status: unavailable}
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /auth/signup:
+    post:
+      operationId: signup
+      tags: [Session]
+      summary: Create an account and start its session
+      description: Sets the session cookie. The email is unique without distinguishing case.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupInput"
+            example:
+              name: Lucía Rivas
+              email: lucia@example.com
+              password: cuaderno-de-notas
+      responses:
+        "201":
+          description: The account and the session cookie
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+              example: {id: 1, name: Lucía Rivas, email: lucia@example.com}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: There is already an account with this email (email_taken, field email)
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Ya hay una cuenta con este correo.
+                code: email_taken
+                field: email
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/login:
     post:
       operationId: login
       tags: [Session]
-      summary: Start the session of an editor
-      description: Sets the session cookie (12 hours). Five failures for the same email and IP lock that pair for 15 minutes.
+      summary: Start a session
+      description: Sets the session cookie. Five failures for the same email and IP lock that pair for 15 minutes. The message never says which value failed.
       security: []
       requestBody:
         required: true
@@ -138,11 +213,11 @@ paths:
             schema:
               $ref: "#/components/schemas/LoginInput"
             example:
-              email: ana@example.com
-              password: 7Kq2mXr9TpV4wLz8NcBd
+              email: lucia@example.com
+              password: cuaderno-de-notas
       responses:
         "200":
-          description: The editor and the session cookie
+          description: The account and the session cookie
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
@@ -151,11 +226,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Editor"
-              example:
-                id: 1
-                name: Ana Rivera
-                email: ana@example.com
+                $ref: "#/components/schemas/Account"
+              example: {id: 1, name: Lucía Rivas, email: lucia@example.com}
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -164,16 +236,18 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /auth/logout:
     post:
       operationId: logout
       tags: [Session]
       summary: End the session
-      description: Clears the session cookie. It answers 204 even without a session.
+      description: Revokes the session and clears the cookie. It answers 204 even without a session.
       security: []
       responses:
         "204":
-          description: The session cookie is cleared
+          description: The session is closed
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
@@ -187,36 +261,63 @@ paths:
     get:
       operationId: getMe
       tags: [Session]
-      summary: The editor of the session
+      summary: The account of the session
       responses:
         "200":
-          description: The editor
+          description: The account
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Editor"
-              example:
-                id: 1
-                name: Ana Rivera
-                email: ana@example.com
+                $ref: "#/components/schemas/Account"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /projects:
+  /limits:
     get:
-      operationId: listProjects
-      tags: [Projects]
-      summary: List the projects with their status
-      description: Every project is visible to every editor. The list is ordered by latest activity.
+      operationId: getLimits
+      tags: [Meetings]
+      summary: The product limits the web checks before sending
+      description: The limits of a recording and of a clip, so the web can say why a file or a range is rejected before uploading or rendering it. The API checks them again.
       responses:
         "200":
-          description: The projects
+          description: The limits
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Limits"
+              example:
+                recording:
+                  max_bytes: 2147483648
+                  max_duration_ms: 3600000
+                  extensions: [mp4, mov, webm, mp3, m4a, wav]
+                  media_types: [video/mp4, video/quicktime, video/webm, audio/webm, audio/mpeg, audio/mp4, audio/x-m4a, audio/wav, audio/x-wav]
+                clip:
+                  min_duration_ms: 5000
+                  max_duration_ms: 180000
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /meetings:
+    get:
+      operationId: listMeetings
+      tags: [Meetings]
+      summary: The library, newest first
+      description: The meetings of the account ordered by `recorded_at` from the newest, 30 per page.
+      parameters:
+        - $ref: "#/components/parameters/Before"
+      responses:
+        "200":
+          description: A page of meetings
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
@@ -225,115 +326,55 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [items]
+                required: [items, next_cursor]
                 properties:
                   items:
                     type: array
                     items:
-                      $ref: "#/components/schemas/ProjectSummary"
+                      $ref: "#/components/schemas/MeetingSummary"
+                  next_cursor:
+                    $ref: "#/components/schemas/Cursor"
               example:
                 items:
-                  - id: 3
-                    name: Spot de lanzamiento
-                    client: Café Andino
-                    status: in_review
-                    latest:
-                      number: 2
-                      status: ready
-                      failure: null
-                      media:
-                        duration_ms: 30000
-                        frame_rate: {num: 30, den: 1}
-                        width: 1920
-                        height: 1080
-                        has_audio: true
-                      decision: null
-                      decided_by: null
-                      decided_at: null
-                      tasks_status: null
-                      created_at: "2026-12-07T15:00:00Z"
-                      ready_at: "2026-12-07T15:02:00Z"
-                    created_at: "2026-12-01T12:00:00Z"
-                    updated_at: "2026-12-07T15:02:00Z"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-    post:
-      operationId: createProject
-      tags: [Projects]
-      summary: Create a project
-      description: The response carries the review token, so the editor can copy the link for the client.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProjectInput"
-            example:
-              name: Spot de lanzamiento
-              client: Café Andino
-      responses:
-        "201":
-          description: The created project
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-            Location:
-              $ref: "#/components/headers/Location"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProjectDetail"
-              example:
-                id: 3
-                name: Spot de lanzamiento
-                client: Café Andino
-                status: no_versions
-                review_token: Yk3p0vQ8nS5uHqW1xZ7eJc2mR4tLbA6dGfN9iOsVhKE
-                versions: []
-                latest_number: null
-                can: {upload: true}
-                upload_limits:
-                  max_bytes: 1073741824
-                  max_duration_ms: 600000
-                  formats: [mp4, mov]
-                created_at: "2026-12-01T12:00:00Z"
-                updated_at: "2026-12-01T12:00:00Z"
+                  - id: 7
+                    title: Revisión trimestral
+                    recorded_at: "2026-12-07T14:00:00Z"
+                    duration_ms: 612000
+                    has_video: true
+                    status: processing
+                    stage: diarize
+                    speakers: []
+                next_cursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions:
     post:
-      operationId: uploadVersion
-      tags: [Versions]
-      summary: Upload a new version
+      operationId: uploadMeeting
+      tags: [Meetings]
+      summary: Upload a recording and create its meeting
       description: >
-        Streams a `multipart/form-data` body with the video in the `file` field (MP4 or MOV, up to the limits in
-        `upload_limits` of the project). The version is created with status `processing` and the API normalizes it,
-        extracts the audio, transcribes it and builds the poster and waveform in the background. Poll
-        `GET /projects/{id}/versions/{number}` until it is `ready` or `failed`. An upload is allowed on a project
-        without versions, or after the client requested changes once the tasks of that round are ready.
-      parameters:
-        - $ref: "#/components/parameters/Id"
+        Streams a `multipart/form-data` body: `title` and `source` first, then the recording in `file`. The API saves
+        it, reads it with ffprobe and, only if it is a valid recording within the limits of `GET /limits`, creates the
+        meeting in `processing` and answers. A recording that is too long, of another format or unreadable answers
+        `400 invalid_data` with `field: file` and no meeting is created. A cancelled upload leaves nothing behind.
+        An empty `title` takes the file name without its extension.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               $ref: "#/components/schemas/UploadInput"
+            encoding:
+              file:
+                contentType: video/mp4, video/quicktime, video/webm, audio/webm, audio/mpeg, audio/mp4, audio/x-m4a, audio/wav, audio/x-wav, application/octet-stream
       responses:
-        "202":
-          description: The version was accepted and is being processed
+        "201":
+          description: The meeting was created and is being processed
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
@@ -342,113 +383,82 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Version"
-              example:
-                number: 1
-                status: processing
-                failure: null
-                media: null
-                decision: null
-                decided_by: null
-                decided_at: null
-                tasks_status: null
-                created_at: "2026-12-07T15:00:00Z"
-                ready_at: null
+                $ref: "#/components/schemas/Meeting"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: >
+            The body is not a form with a file (body_type), a field is not valid, or the recording is rejected
+            (invalid_data with field file): its format is not allowed, it weighs more than 2 GB, it lasts more than
+            60 minutes or it is not a readable recording.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: La grabación dura más de 60 minutos.
+                code: invalid_data
+                field: file
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /projects/{id}:
+  /meetings/{id}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
     get:
-      operationId: getProjectEditor
-      tags: [Projects]
-      summary: The project with its versions
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      operationId: getMeeting
+      tags: [Meetings]
+      summary: A meeting with its processing state
       responses:
         "200":
-          description: The project
+          description: The meeting
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProjectDetail"
+                $ref: "#/components/schemas/Meeting"
               example:
-                id: 3
-                name: Spot de lanzamiento
-                client: Café Andino
-                status: in_review
-                review_token: Yk3p0vQ8nS5uHqW1xZ7eJc2mR4tLbA6dGfN9iOsVhKE
-                versions:
-                  - number: 1
-                    status: ready
-                    failure: null
-                    media: {duration_ms: 30000, frame_rate: {num: 30, den: 1}, width: 1920, height: 1080, has_audio: true}
-                    decision: changes_requested
-                    decided_by: Lucía Rojas
-                    decided_at: "2026-12-07T16:00:00Z"
-                    tasks_status: ready
-                    created_at: "2026-12-07T15:00:00Z"
-                    ready_at: "2026-12-07T15:02:00Z"
-                latest_number: 1
-                can: {upload: true}
-                upload_limits: {max_bytes: 1073741824, max_duration_ms: 600000, formats: [mp4, mov]}
-                created_at: "2026-12-01T12:00:00Z"
-                updated_at: "2026-12-07T16:00:00Z"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}:
-    get:
-      operationId: getVersionEditor
-      tags: [Versions]
-      summary: A version with its waveform and permissions
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The version
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VersionDetail"
-              example:
-                number: 1
+                id: 7
+                title: Revisión trimestral
+                recorded_at: "2026-12-07T14:00:00Z"
+                created_at: "2026-12-07T14:12:00Z"
+                source: screen
+                duration_ms: 612000
+                has_video: true
+                width: 1920
+                height: 1080
+                has_speech: true
                 status: ready
+                stage: null
+                stages:
+                  - {name: prepare, state: done}
+                  - {name: diarize, state: done}
+                  - {name: transcribe, state: done}
+                  - {name: scenes, state: done}
+                  - {name: notes, state: done}
                 failure: null
-                media: {duration_ms: 30000, frame_rate: {num: 30, den: 1}, width: 1920, height: 1080, has_audio: true}
-                decision: null
-                decided_by: null
-                decided_at: null
-                tasks_status: null
-                created_at: "2026-12-07T15:00:00Z"
-                ready_at: "2026-12-07T15:02:00Z"
-                waveform: [0.1, 0.4, 0.8, 0.3]
-                is_latest: true
-                new_comments: 2
-                open_tasks: 0
-                can: {upload: false, comment: true, request_changes: true, approve: true, confirm: false, retry_tasks: false}
+                waveform: [0, 0.42, 0.88, 0.35]
+                speakers:
+                  - {id: 21, number: 1, label: Lucía}
+                  - {id: 22, number: 2, label: Martín}
+                notes_stale: false
+                suggested_questions:
+                  - ¿Qué cifra de ventas se mostró?
+                  - ¿Qué quedó pendiente con Martín?
+                share_token: null
+                can:
+                  retry: false
+                  regenerate_notes: true
+                  edit_transcript: true
+                  create_clip: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -457,714 +467,80 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/video:
-    get:
-      operationId: getVideoEditor
-      tags: [Versions]
-      summary: The normalized video, with ranges
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
+    patch:
+      operationId: updateMeeting
+      tags: [Meetings]
+      summary: Change the title
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingInput"
+            example: {title: Revisión del cuarto trimestre}
       responses:
         "200":
-          description: The whole video
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            video/mp4:
-              schema:
-                type: string
-                format: binary
-        "206":
-          description: The requested byte range
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            video/mp4:
-              schema:
-                type: string
-                format: binary
-        "416":
-          description: The range is not satisfiable
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/poster:
-    get:
-      operationId: getPosterEditor
-      tags: [Versions]
-      summary: The poster of the version
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The poster, a JPEG frame at 10 percent of the duration
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            image/jpeg:
-              schema:
-                type: string
-                format: binary
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/subtitles:
-    get:
-      operationId: getSubtitlesEditor
-      tags: [Versions]
-      summary: WebVTT subtitles built from the transcript
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The subtitles
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            text/vtt:
-              schema:
-                type: string
-              example: "WEBVTT\n\n00:00:01.000 --> 00:00:03.500\nBienvenidos a Café Andino\n\n"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/transcript:
-    get:
-      operationId: getTranscriptEditor
-      tags: [Versions]
-      summary: The transcript segments
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The segments in order
+          description: The meeting with its new title
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
             application/json:
               schema:
-                type: object
-                additionalProperties: false
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/TranscriptSegment"
-              example:
-                items:
-                  - {start_ms: 1000, end_ms: 3500, text: Bienvenidos a Café Andino}
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/comments:
-    get:
-      operationId: listCommentsEditor
-      tags: [Comments]
-      summary: The comments of a version, ordered by frame
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The comments
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Comment"
-              example:
-                items:
-                  - id: 12
-                    frame: 45
-                    author: Lucía Rojas
-                    body: El logo se ve chico
-                    drawing: [{tool: rect, points: [{x: 0.1, y: 0.1}, {x: 0.5, y: 0.4}]}]
-                    no_change: false
-                    created_at: "2026-12-07T15:30:00Z"
-                    updated_at: "2026-12-07T15:30:00Z"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/tasks:
-    get:
-      operationId: listTasksEditor
-      tags: [Tasks]
-      summary: The tasks of a version with their verification
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The task board
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TaskBoard"
-              example:
-                tasks_status: ready
-                tasks:
-                  - id: 7
-                    title: Agrandar el logo
-                    at_ms: 1500
-                    origin_number: 1
-                    status: open
-                    carried: false
-                    comment_ids: [12]
-                    verification:
-                      id: 4
-                      status: done
-                      verdict: unresolved
-                      explanation: El logo sigue del mismo tamaño.
-                      confirmation: null
-                      confirmed_by: null
-                      confirmed_at: null
-                no_change_comment_ids: [13]
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/tasks/retry:
-    post:
-      operationId: retryTasksEditor
-      tags: [Tasks]
-      summary: Retry the generation of tasks
-      description: Only when it failed (tasks_status failed).
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "204":
-          description: The generation was queued again
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/tasks/{taskId}/verification/retry:
-    post:
-      operationId: retryVerificationEditor
-      tags: [Tasks]
-      summary: Retry a failed verification
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/TaskId"
-      responses:
-        "204":
-          description: The verification was queued again
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/versions/{number}/tasks/{taskId}/frames/{side}:
-    get:
-      operationId: getFrameEditor
-      tags: [Tasks]
-      summary: The before or after frame of a verification
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/TaskId"
-        - $ref: "#/components/parameters/Side"
-      responses:
-        "200":
-          description: A JPEG frame
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            image/jpeg:
-              schema:
-                type: string
-                format: binary
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /projects/{id}/assistant:
-    post:
-      operationId: askAssistantEditor
-      tags: [Assistant]
-      summary: Ask the assistant about the project
-      parameters:
-        - $ref: "#/components/parameters/Id"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AssistantInput"
-            example:
-              messages:
-                - {role: user, content: ¿Qué falta para aprobar?}
-      responses:
-        "200":
-          description: A stream of events (delta, done, error). See the description of the API.
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            text/event-stream:
-              schema:
-                type: string
-              example: "event: delta\ndata: {\"text\":\"Falta confirmar \"}\n\nevent: delta\ndata: {\"text\":\"una tarea.\"}\n\nevent: done\ndata: {}\n\n"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}:
-    get:
-      operationId: getProjectReview
-      tags: [Projects]
-      summary: The project with its versions
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-      responses:
-        "200":
-          description: The project
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProjectDetail"
-              example:
-                id: 3
-                name: Spot de lanzamiento
-                client: Café Andino
-                status: in_review
-                review_token: null
-                versions:
-                  - number: 1
-                    status: ready
-                    failure: null
-                    media: {duration_ms: 30000, frame_rate: {num: 30, den: 1}, width: 1920, height: 1080, has_audio: true}
-                    decision: changes_requested
-                    decided_by: Lucía Rojas
-                    decided_at: "2026-12-07T16:00:00Z"
-                    tasks_status: ready
-                    created_at: "2026-12-07T15:00:00Z"
-                    ready_at: "2026-12-07T15:02:00Z"
-                latest_number: 1
-                can: {upload: false}
-                upload_limits: null
-                created_at: "2026-12-01T12:00:00Z"
-                updated_at: "2026-12-07T16:00:00Z"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}:
-    get:
-      operationId: getVersionReview
-      tags: [Versions]
-      summary: A version with its waveform and permissions
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The version
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VersionDetail"
-              example:
-                number: 1
-                status: ready
-                failure: null
-                media: {duration_ms: 30000, frame_rate: {num: 30, den: 1}, width: 1920, height: 1080, has_audio: true}
-                decision: null
-                decided_by: null
-                decided_at: null
-                tasks_status: null
-                created_at: "2026-12-07T15:00:00Z"
-                ready_at: "2026-12-07T15:02:00Z"
-                waveform: [0.1, 0.4, 0.8, 0.3]
-                is_latest: true
-                new_comments: 2
-                open_tasks: 0
-                can: {upload: false, comment: true, request_changes: true, approve: true, confirm: false, retry_tasks: false}
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/video:
-    get:
-      operationId: getVideoReview
-      tags: [Versions]
-      summary: The normalized video, with ranges
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The whole video
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            video/mp4:
-              schema:
-                type: string
-                format: binary
-        "206":
-          description: The requested byte range
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            video/mp4:
-              schema:
-                type: string
-                format: binary
-        "416":
-          description: The range is not satisfiable
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/poster:
-    get:
-      operationId: getPosterReview
-      tags: [Versions]
-      summary: The poster of the version
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The poster, a JPEG frame at 10 percent of the duration
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            image/jpeg:
-              schema:
-                type: string
-                format: binary
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/subtitles:
-    get:
-      operationId: getSubtitlesReview
-      tags: [Versions]
-      summary: WebVTT subtitles built from the transcript
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The subtitles
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            text/vtt:
-              schema:
-                type: string
-              example: "WEBVTT\n\n00:00:01.000 --> 00:00:03.500\nBienvenidos a Café Andino\n\n"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/transcript:
-    get:
-      operationId: getTranscriptReview
-      tags: [Versions]
-      summary: The transcript segments
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The segments in order
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/TranscriptSegment"
-              example:
-                items:
-                  - {start_ms: 1000, end_ms: 3500, text: Bienvenidos a Café Andino}
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/comments:
-    get:
-      operationId: listCommentsReview
-      tags: [Comments]
-      summary: The comments of a version, ordered by frame
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      responses:
-        "200":
-          description: The comments
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Comment"
-              example:
-                items:
-                  - id: 12
-                    frame: 45
-                    author: Lucía Rojas
-                    body: El logo se ve chico
-                    drawing: [{tool: rect, points: [{x: 0.1, y: 0.1}, {x: 0.5, y: 0.4}]}]
-                    no_change: false
-                    created_at: "2026-12-07T15:30:00Z"
-                    updated_at: "2026-12-07T15:30:00Z"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-    post:
-      operationId: createCommentReview
-      tags: [Comments]
-      summary: Create a comment anchored to a frame
-      description: Only the client, only in the open round of the latest ready version. The editor gets 403 forbidden.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CommentInput"
-            example:
-              frame: 45
-              author: Lucía Rojas
-              body: El logo se ve chico
-              drawing: [{tool: rect, points: [{x: 0.1, y: 0.1}, {x: 0.5, y: 0.4}]}]
-      responses:
-        "201":
-          description: The created comment
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Comment"
-              example:
-                id: 12
-                frame: 45
-                author: Lucía Rojas
-                body: El logo se ve chico
-                drawing: [{tool: rect, points: [{x: 0.1, y: 0.1}, {x: 0.5, y: 0.4}]}]
-                no_change: false
-                created_at: "2026-12-07T15:30:00Z"
-                updated_at: "2026-12-07T15:30:00Z"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/comments/{commentId}:
-    put:
-      operationId: updateCommentReview
-      tags: [Comments]
-      summary: Edit the text and drawing of a comment
-      description: Any reviewer of the link can edit any comment of the open round.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/CommentId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CommentEditInput"
-            example:
-              body: El logo se ve chico y borroso
-              drawing: []
-      responses:
-        "200":
-          description: The updated comment
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Comment"
-              example:
-                id: 12
-                frame: 45
-                author: Lucía Rojas
-                body: El logo se ve chico y borroso
-                drawing: []
-                no_change: false
-                created_at: "2026-12-07T15:30:00Z"
-                updated_at: "2026-12-07T15:40:00Z"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
     delete:
-      operationId: deleteCommentReview
-      tags: [Comments]
-      summary: Delete a comment
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/CommentId"
+      operationId: deleteMeeting
+      tags: [Meetings]
+      summary: Delete the meeting with everything it has
+      description: Deletes the meeting, its files, transcript, scenes, notes, tasks with their follow-ups, clips and links. A meeting being processed can be deleted; its job stops at the next step.
       responses:
         "204":
-          description: The comment is gone
+          description: Deleted
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/retry:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    post:
+      operationId: retryMeeting
+      tags: [Meetings]
+      summary: Retry the processing from the stage that failed
+      description: Only for a meeting in `failed` (`can.retry`); otherwise 409 meeting_not_failed.
+      responses:
+        "202":
+          description: The meeting is processing again from its failed stage
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1175,55 +551,119 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/decision:
-    post:
-      operationId: decideVersionReview
-      tags: [Versions]
-      summary: Request changes or approve a version
+  /meetings/{id}/media:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: getMeetingMedia
+      tags: [Meetings]
+      summary: The normalized recording, with ranges
+      description: An MP4 with H.264 video and AAC audio, or AAC audio only. It exists once `prepare` is done; before that, 404 media_missing.
+      responses:
+        "200":
+          $ref: "#/components/responses/Media"
+        "206":
+          $ref: "#/components/responses/MediaRange"
+        "416":
+          description: The range is not satisfiable
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/poster:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: getMeetingPoster
+      tags: [Meetings]
+      summary: The poster of a video meeting
+      description: A JPEG frame of 640 px wide at 10 percent of the duration. A meeting without video answers 404 media_missing.
+      responses:
+        "200":
+          $ref: "#/components/responses/Jpeg"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/subtitles:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: getMeetingSubtitles
+      tags: [Transcript]
+      summary: WebVTT subtitles built from the current transcript
+      responses:
+        "200":
+          $ref: "#/components/responses/Subtitles"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/transcript:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: getTranscript
+      tags: [Transcript]
+      summary: The segments in order, with their words
+      description: Empty until `transcribe` is done, and empty for good in a meeting without speech.
+      responses:
+        "200":
+          $ref: "#/components/responses/Transcript"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/segments/{segmentId}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/SegmentId"
+    patch:
+      operationId: updateSegment
+      tags: [Transcript]
+      summary: Correct the text of a segment or assign it to another speaker
       description: >
-        Requesting changes needs at least one new comment or one open task, and starts the generation of tasks
-        (tasks_status generating). Approving closes the project. The decision is final.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
+        Sends `text`, `speaker_id` or both. A new text keeps the times of the words that did not change and spreads
+        the times of the new words over the gap they replace, so the segment stays in sync with the video. A text
+        change marks the notes as stale (`notes_stale`). Allowed when `can.edit_transcript`; otherwise 409
+        transcript_not_ready.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DecisionInput"
-            example:
-              decision: changes_requested
-              author: Lucía Rojas
+              $ref: "#/components/schemas/SegmentInput"
+            example: {text: Vamos a lanzar la nueva versión en marzo.}
       responses:
         "200":
-          description: The version after the decision
+          description: The segment as it is now
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/VersionDetail"
-              example:
-                number: 1
-                status: ready
-                failure: null
-                media: {duration_ms: 30000, frame_rate: {num: 30, den: 1}, width: 1920, height: 1080, has_audio: true}
-                decision: changes_requested
-                decided_by: Lucía Rojas
-                decided_at: "2026-12-07T16:00:00Z"
-                tasks_status: generating
-                created_at: "2026-12-07T15:00:00Z"
-                ready_at: "2026-12-07T15:02:00Z"
-                waveform: [0.1, 0.4, 0.8, 0.3]
-                is_latest: true
-                new_comments: 0
-                open_tasks: 0
-                can: {upload: false, comment: false, request_changes: false, approve: false, confirm: false, retry_tasks: false}
+                $ref: "#/components/schemas/Segment"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -1234,73 +674,693 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/tasks:
+  /meetings/{id}/speakers:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
     get:
-      operationId: listTasksReview
-      tags: [Tasks]
-      summary: The tasks of a version with their verification
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
+      operationId: listSpeakers
+      tags: [Speakers]
+      summary: The speakers with their pending name suggestions
       responses:
         "200":
-          description: The task board
+          description: The speakers ordered by number
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TaskBoard"
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SpeakerDetail"
               example:
-                tasks_status: ready
-                tasks:
-                  - id: 7
-                    title: Agrandar el logo
-                    at_ms: 1500
-                    origin_number: 1
-                    status: open
-                    carried: false
-                    comment_ids: [12]
-                    verification:
-                      id: 4
-                      status: done
-                      verdict: unresolved
-                      explanation: El logo sigue del mismo tamaño.
-                      confirmation: null
-                      confirmed_by: null
-                      confirmed_at: null
-                no_change_comment_ids: [13]
+                items:
+                  - id: 21
+                    number: 1
+                    name: null
+                    label: Hablante 1
+                    segment_count: 7
+                    suggestions:
+                      - {id: 5, name: Lucía, at_ms: 1220, segment_id: 301}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/tasks/{taskId}/confirmation:
-    put:
-      operationId: confirmTaskReview
-      tags: [Tasks]
-      summary: Close or reopen a task
-      description: The client has the last word, whatever the verdict of the AI. It can be undone while the round is open.
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/TaskId"
+    post:
+      operationId: createSpeaker
+      tags: [Speakers]
+      summary: Add a speaker the separation missed
+      description: Creates the next «Hablante N», with no segments, so a segment can be assigned to it. Allowed when `can.edit_transcript`.
+      responses:
+        "201":
+          description: The new speaker
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeakerDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/speakers/{speakerId}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/SpeakerId"
+    patch:
+      operationId: renameSpeaker
+      tags: [Speakers]
+      summary: Name a speaker, or go back to «Hablante N» with null
+      description: The new name shows everywhere in the meeting at once (transcript, notes, tasks and new Ask answers), because the API renders names on every read.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ConfirmationInput"
-            example:
-              confirmation: closed
-              author: Lucía Rojas
+              $ref: "#/components/schemas/SpeakerInput"
+            example: {name: Lucía}
       responses:
         "200":
-          description: The task with its confirmation
+          description: The speaker with its new name
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeakerDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/speakers/{speakerId}/suggestions/{suggestionId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/SpeakerId"
+      - $ref: "#/components/parameters/SuggestionId"
+    post:
+      operationId: acceptSuggestion
+      tags: [Speakers]
+      summary: Accept a name suggestion
+      description: Names the speaker with the suggestion and removes its other pending suggestions.
+      responses:
+        "200":
+          description: The speaker with the accepted name
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeakerDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/speakers/{speakerId}/suggestions/{suggestionId}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/SpeakerId"
+      - $ref: "#/components/parameters/SuggestionId"
+    delete:
+      operationId: dismissSuggestion
+      tags: [Speakers]
+      summary: Dismiss a name suggestion
+      description: The suggestion disappears and the same name is not suggested again for this speaker when the notes are regenerated.
+      responses:
+        "204":
+          description: Dismissed
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/scenes:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: listScenes
+      tags: [Scenes]
+      summary: The scenes in order
+      description: Empty in a meeting without video and until `scenes` starts describing. `description` and `visible_text` are null while the scene waits for its description.
+      responses:
+        "200":
+          $ref: "#/components/responses/Scenes"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/scenes/{sceneId}/image:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/SceneId"
+    get:
+      operationId: getSceneImage
+      tags: [Scenes]
+      summary: The frame of the scene, up to 1280 px wide
+      responses:
+        "200":
+          $ref: "#/components/responses/Jpeg"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/scenes/{sceneId}/thumbnail:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/SceneId"
+    get:
+      operationId: getSceneThumbnail
+      tags: [Scenes]
+      summary: The frame of the scene, 320 px wide
+      responses:
+        "200":
+          $ref: "#/components/responses/Jpeg"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: getNotes
+      tags: [Notes]
+      summary: Summary, chapters, decisions and tasks
+      description: >
+        Before the notes exist, `summary` and `generated_at` are null and the lists are empty. Empty `decisions` or
+        `tasks` with a non-null `generated_at` means the meeting had none. Tasks carry the follow-ups that later
+        meetings recorded about them.
+      responses:
+        "200":
+          description: The notes
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notes"
+              example:
+                summary: Lucía presentó los resultados del trimestre; las ventas crecieron un 12 %, pero la región norte quedó por debajo de la meta.
+                generated_at: "2026-12-07T14:20:00Z"
+                stale: false
+                chapters:
+                  - {id: 41, title: Resultados del trimestre, summary: Ventas al alza y la región norte por debajo de la meta., start_ms: 13807, scene_id: 31}
+                decisions:
+                  - {id: 12, text: Mover la campaña del norte a enero., at_ms: 26286, segment_id: 305, scene_id: null}
+                tasks:
+                  - id: 88
+                    text: Preparar el nuevo calendario de la campaña.
+                    owner: {key: "name:martin", label: Martín, speaker_id: 22}
+                    due_on: "2026-12-11"
+                    due_text: para el viernes
+                    at_ms: 32560
+                    segment_id: 306
+                    scene_id: null
+                    done: false
+                    done_at: null
+                    meeting: {id: 7, title: Revisión trimestral, recorded_at: "2026-12-07T14:00:00Z"}
+                    follow_ups: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/notes/regenerate:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    post:
+      operationId: regenerateNotes
+      tags: [Notes]
+      summary: Write the notes again from the current transcript
+      description: >
+        Replaces the summary, chapters, decisions, open tasks and pending suggestions; tasks already marked done stay.
+        Allowed when `can.regenerate_notes`: the meeting is not processing (409 meeting_processing) and has speech
+        (409 notes_unavailable).
+      responses:
+        "202":
+          description: The meeting is processing its `notes` stage
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/share:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    put:
+      operationId: shareMeeting
+      tags: [Meetings]
+      summary: Turn the link of the meeting on or off
+      description: Turning it on when it is off creates a new token, so a link turned off never works again; turning it on when it is already on keeps the same token. The link is `/s/{share_token}` in the web.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareInput"
+            example: {enabled: true}
+      responses:
+        "200":
+          description: The meeting with its share_token, or null when off
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/ask:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    post:
+      operationId: askMeeting
+      tags: [Ask]
+      summary: Ask about this meeting
+      description: Answers with Server-Sent Events, citing moments of this meeting. See «Preguntar» in the description of the API. A meeting without transcript and without described scenes answers 409 transcript_not_ready.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskInput"
+            example:
+              messages:
+                - {role: user, content: ¿Qué cifra de ventas se mostró?}
+      responses:
+        "200":
+          $ref: "#/components/responses/AskStream"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/clips:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+    get:
+      operationId: listClips
+      tags: [Clips]
+      summary: The clips of the meeting, newest first
+      responses:
+        "200":
+          description: The clips
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Clip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createClip
+      tags: [Clips]
+      summary: Create a clip from a range of words
+      description: >
+        The range goes from the start of the word `start` to the end of the word `end`, both in the transcript, and
+        lasts from 5 seconds to 3 minutes (`invalid_data` otherwise, with the reason). The clip renders in the
+        background with the subtitles burned in and the aspect ratio of the recording; poll
+        `GET /meetings/{id}/clips/{clipId}` until it is `ready` or `failed`. Allowed when `can.create_clip`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClipInput"
+            example:
+              title: Calendario de la campaña
+              start: {segment_id: 306, word: 0}
+              end: {segment_id: 306, word: 14}
+      responses:
+        "202":
+          description: The clip was accepted and is rendering
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Clip"
+              example:
+                id: 3
+                title: Calendario de la campaña
+                start_ms: 32410
+                end_ms: 38300
+                status: processing
+                failure: null
+                share_token: null
+                created_at: "2026-12-07T15:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/clips/{clipId}:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ClipId"
+    get:
+      operationId: getClip
+      tags: [Clips]
+      summary: A clip with its state
+      responses:
+        "200":
+          description: The clip
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Clip"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteClip
+      tags: [Clips]
+      summary: Delete a clip, its file and its link
+      responses:
+        "204":
+          description: Deleted
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/clips/{clipId}/video:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ClipId"
+      - $ref: "#/components/parameters/Download"
+    get:
+      operationId: getClipVideo
+      tags: [Clips]
+      summary: The MP4 of a ready clip, with ranges
+      description: Before the clip is ready, 409 clip_not_ready.
+      responses:
+        "200":
+          $ref: "#/components/responses/ClipVideo"
+        "206":
+          $ref: "#/components/responses/MediaRange"
+        "416":
+          description: The range is not satisfiable
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /meetings/{id}/clips/{clipId}/share:
+    parameters:
+      - $ref: "#/components/parameters/MeetingId"
+      - $ref: "#/components/parameters/ClipId"
+    put:
+      operationId: shareClip
+      tags: [Clips]
+      summary: Turn the link of the clip on or off
+      description: Same rules as the link of a meeting. The link is `/c/{share_token}` in the web. A clip that is not ready cannot be shared (409 clip_not_ready).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareInput"
+      responses:
+        "200":
+          description: The clip with its share_token, or null when off
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Clip"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [Tasks]
+      summary: The tasks of all the meetings of the account
+      description: >
+        Open tasks come all, ordered by owner label and then by the date of their meeting, newest first. Done tasks
+        come the 100 marked most recently. The filters combine.
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [open, done]
+        - name: owner
+          in: query
+          required: false
+          description: The `key` of an owner from `GET /tasks/filters`, or `none` for the tasks without owner
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 80
+        - name: meeting_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: The tasks
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+              example:
+                items:
+                  - id: 88
+                    text: Preparar el nuevo calendario de la campaña.
+                    owner: {key: "name:martin", label: Martín, speaker_id: 22}
+                    due_on: "2026-12-11"
+                    due_text: para el viernes
+                    at_ms: 32560
+                    segment_id: 306
+                    scene_id: null
+                    done: false
+                    done_at: null
+                    meeting: {id: 7, title: Revisión trimestral, recorded_at: "2026-12-07T14:00:00Z"}
+                    follow_ups:
+                      - id: 4
+                        status: progressed
+                        quote: el calendario de la campaña ya está casi listo
+                        at_ms: 95000
+                        segment_id: 512
+                        meeting: {id: 9, title: Seguimiento semanal, recorded_at: "2026-12-14T14:00:00Z"}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /tasks/filters:
+    get:
+      operationId: getTaskFilters
+      tags: [Tasks]
+      summary: The owners and meetings that have open tasks
+      responses:
+        "200":
+          description: The filter options with their count of open tasks
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskFilters"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /tasks/{taskId}:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    patch:
+      operationId: updateTask
+      tags: [Tasks]
+      summary: Mark a task as done or open it again
+      description: Only the user changes the state of a task; a follow-up never does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+            example: {done: true}
+      responses:
+        "200":
+          description: The task as it is now
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
@@ -1308,120 +1368,394 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Task"
-              example:
-                id: 7
-                title: Agrandar el logo
-                at_ms: 1500
-                origin_number: 1
-                status: closed
-                carried: false
-                comment_ids: [12]
-                verification:
-                  id: 4
-                  status: done
-                  verdict: resolved
-                  explanation: El logo ahora ocupa el doble.
-                  confirmation: closed
-                  confirmed_by: Lucía Rojas
-                  confirmed_at: "2026-12-07T17:00:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/tasks/{taskId}/verification/retry:
-    post:
-      operationId: retryVerificationReview
-      tags: [Tasks]
-      summary: Retry a failed verification
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/TaskId"
-      responses:
-        "204":
-          description: The verification was queued again
-          headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestId"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/InternalError"
-  /reviews/{token}/versions/{number}/tasks/{taskId}/frames/{side}:
+  /search:
     get:
-      operationId: getFrameReview
-      tags: [Tasks]
-      summary: The before or after frame of a verification
-      security: []
+      operationId: searchLibrary
+      tags: [Search]
+      summary: Find a text in every transcript and on every screen of the library
+      description: >
+        Matches `q` as a substring without distinguishing case or accents, in the segments («speech») and in the
+        descriptions and visible text of the scenes («screen»). Results come from the newest meeting to the oldest
+        and, inside a meeting, in time order; 30 per page.
       parameters:
-        - $ref: "#/components/parameters/Token"
-        - $ref: "#/components/parameters/Number"
-        - $ref: "#/components/parameters/TaskId"
-        - $ref: "#/components/parameters/Side"
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - $ref: "#/components/parameters/Before"
       responses:
         "200":
-          description: A JPEG frame
+          description: A page of results
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
-            image/jpeg:
+            application/json:
               schema:
-                type: string
-                format: binary
+                type: object
+                additionalProperties: false
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SearchHit"
+                  next_cursor:
+                    $ref: "#/components/schemas/Cursor"
+              example:
+                items:
+                  - kind: screen
+                    meeting: {id: 7, title: Revisión trimestral, recorded_at: "2026-12-07T14:00:00Z"}
+                    at_ms: 15000
+                    segment_id: null
+                    scene_id: 31
+                    speaker: null
+                    text: "Ventas +12 por ciento. Región norte por debajo de la meta"
+                    highlights: [{start: 0, end: 6}]
+                  - kind: speech
+                    meeting: {id: 7, title: Revisión trimestral, recorded_at: "2026-12-07T14:00:00Z"}
+                    at_ms: 13807
+                    segment_id: 303
+                    scene_id: null
+                    speaker: {id: 21, number: 1, label: Lucía}
+                    text: Como ven en pantalla, las ventas crecieron un 12 % respecto al trimestre anterior.
+                    highlights: [{start: 30, end: 36}]
+                next_cursor: null
         "400":
           $ref: "#/components/responses/BadRequest"
-        "404":
-          $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
-  /reviews/{token}/assistant:
+  /ask:
     post:
-      operationId: askAssistantReview
-      tags: [Assistant]
-      summary: Ask the assistant about the project
-      security: []
-      parameters:
-        - $ref: "#/components/parameters/Token"
+      operationId: askLibrary
+      tags: [Ask]
+      summary: Ask about the whole library
+      description: Answers with Server-Sent Events, citing moments of any meeting of the account. See «Preguntar» in the description of the API.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AssistantInput"
+              $ref: "#/components/schemas/AskInput"
             example:
               messages:
-                - {role: user, content: ¿Qué falta para aprobar?}
+                - {role: user, content: ¿Qué quedó pendiente con Martín?}
       responses:
         "200":
-          description: A stream of events (delta, done, error). See the description of the API.
+          $ref: "#/components/responses/AskStream"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /ask/suggestions:
+    get:
+      operationId: getAskSuggestions
+      tags: [Ask]
+      summary: Suggested questions for an empty library conversation
+      description: One suggested question of each of the three most recent meetings with notes.
+      responses:
+        "200":
+          description: The suggestions
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
-            text/event-stream:
+            application/json:
               schema:
-                type: string
-              example: "event: delta\ndata: {\"text\":\"Falta confirmar \"}\n\nevent: delta\ndata: {\"text\":\"una tarea.\"}\n\nevent: done\ndata: {}\n\n"
-        "400":
-          $ref: "#/components/responses/BadRequest"
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 3
+                    items:
+                      type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedMeeting
+      tags: [Shared]
+      summary: The meeting of a share link
+      security: []
+      responses:
+        "200":
+          description: The meeting, read only
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedMeeting"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/media:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedMeetingMedia
+      tags: [Shared]
+      summary: The recording of a shared meeting, with ranges
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Media"
+        "206":
+          $ref: "#/components/responses/MediaRange"
+        "416":
+          description: The range is not satisfiable
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/poster:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedMeetingPoster
+      tags: [Shared]
+      summary: The poster of a shared meeting
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Jpeg"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/subtitles:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedMeetingSubtitles
+      tags: [Shared]
+      summary: WebVTT subtitles of a shared meeting
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Subtitles"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/transcript:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedTranscript
+      tags: [Shared]
+      summary: The transcript of a shared meeting
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Transcript"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/speakers:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: listSharedSpeakers
+      tags: [Shared]
+      summary: The speakers of a shared meeting, without suggestions
+      security: []
+      responses:
+        "200":
+          description: The speakers ordered by number
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Speaker"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/scenes:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: listSharedScenes
+      tags: [Shared]
+      summary: The scenes of a shared meeting
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Scenes"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/scenes/{sceneId}/image:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+      - $ref: "#/components/parameters/SceneId"
+    get:
+      operationId: getSharedSceneImage
+      tags: [Shared]
+      summary: The frame of a scene of a shared meeting
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Jpeg"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/scenes/{sceneId}/thumbnail:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+      - $ref: "#/components/parameters/SceneId"
+    get:
+      operationId: getSharedSceneThumbnail
+      tags: [Shared]
+      summary: The thumbnail of a scene of a shared meeting
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Jpeg"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/meetings/{token}/notes:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedNotes
+      tags: [Shared]
+      summary: The notes of a shared meeting
+      description: The tasks come without follow-ups, because those point to other meetings of the owner.
+      security: []
+      responses:
+        "200":
+          description: The notes, read only
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedNotes"
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/clips/{token}:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+    get:
+      operationId: getSharedClip
+      tags: [Shared]
+      summary: The clip of a share link
+      security: []
+      responses:
+        "200":
+          description: The clip with its meeting of origin and its moment
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedClip"
+              example:
+                title: Calendario de la campaña
+                start_ms: 32410
+                end_ms: 38300
+                width: 1920
+                height: 1080
+                meeting: {title: Revisión trimestral, recorded_at: "2026-12-07T14:00:00Z"}
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /shared/clips/{token}/video:
+    parameters:
+      - $ref: "#/components/parameters/ShareToken"
+      - $ref: "#/components/parameters/Download"
+    get:
+      operationId: getSharedClipVideo
+      tags: [Shared]
+      summary: The MP4 of a shared clip, with ranges
+      security: []
+      responses:
+        "200":
+          $ref: "#/components/responses/ClipVideo"
+        "206":
+          $ref: "#/components/responses/MediaRange"
+        "416":
+          description: The range is not satisfiable
+        "404":
+          $ref: "#/components/responses/ShareNotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -1451,59 +1785,64 @@ components:
         minimum: 1
     SetCookie:
       required: true
-      description: Sets or clears the HttpOnly session cookie
+      description: Sets or clears the HttpOnly, SameSite=Lax session cookie
       schema:
         type: string
   parameters:
-    Id:
+    MeetingId:
       name: id
       in: path
       required: true
-      description: Id of the project
-      schema:
-        type: integer
-        format: int64
-        minimum: 1
-    Token:
-      name: token
+      description: Id of the meeting
+      schema: {type: integer, format: int64, minimum: 1}
+    SegmentId:
+      name: segmentId
       in: path
       required: true
-      description: Review token of the project, the secret part of the link the client receives
-      schema:
-        type: string
-        minLength: 1
-    Number:
-      name: number
+      schema: {type: integer, format: int64, minimum: 1}
+    SpeakerId:
+      name: speakerId
       in: path
       required: true
-      description: Number of the version inside the project, starting at 1
-      schema:
-        type: integer
-        minimum: 1
+      schema: {type: integer, format: int64, minimum: 1}
+    SuggestionId:
+      name: suggestionId
+      in: path
+      required: true
+      schema: {type: integer, format: int64, minimum: 1}
+    SceneId:
+      name: sceneId
+      in: path
+      required: true
+      schema: {type: integer, format: int64, minimum: 1}
     TaskId:
       name: taskId
       in: path
       required: true
-      schema:
-        type: integer
-        format: int64
-        minimum: 1
-    CommentId:
-      name: commentId
+      schema: {type: integer, format: int64, minimum: 1}
+    ClipId:
+      name: clipId
       in: path
       required: true
-      schema:
-        type: integer
-        format: int64
-        minimum: 1
-    Side:
-      name: side
+      schema: {type: integer, format: int64, minimum: 1}
+    ShareToken:
+      name: token
       in: path
       required: true
-      description: The version where the task was verified is the after; the version right before it is the before
-      schema:
-        type: string
-        enum: [before, after]
+      description: The secret part of a share link, 32 random bytes in base64url
+      schema: {type: string, minLength: 1, maxLength: 64}
+    Before:
+      name: before
+      in: query
+      required: false
+      description: The `next_cursor` of the previous page. An invalid one is rejected with invalid_data.
+      schema: {type: string, minLength: 1, maxLength: 200}
+    Download:
+      name: download
+      in: query
+      required: false
+      description: With true, the response carries `Content-Disposition attachment` with the title of the clip as the file name
+      schema: {type: boolean}
   responses:
     BadRequest:
       description: A value is not valid (invalid_data, with a message that says which and `field` when it is about one) or the body type is not accepted (body_type).
@@ -1515,7 +1854,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: El nombre del proyecto es obligatorio.
+            error: El nombre puede tener hasta 60 caracteres.
             code: invalid_data
             field: name
     Unauthorized:
@@ -1531,7 +1870,7 @@ components:
             error: Tu sesión no es válida. Vuelve a iniciar sesión.
             code: invalid_session
     Forbidden:
-      description: The actor cannot do this (forbidden) or the request comes from another site (cross_origin).
+      description: The request that changes data comes from another site (cross_origin).
       headers:
         X-Request-ID:
           $ref: "#/components/headers/RequestId"
@@ -1540,10 +1879,10 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: No tienes permiso para hacer esto.
-            code: forbidden
+            error: El pedido viene de otro sitio.
+            code: cross_origin
     NotFound:
-      description: The project, review link, version, comment, task, verification or file does not exist. An id that is not a positive integer is also not found.
+      description: The meeting, segment, speaker, suggestion, scene, task, clip or file does not exist or belongs to another account. An id that is not a positive integer is also not found.
       headers:
         X-Request-ID:
           $ref: "#/components/headers/RequestId"
@@ -1552,8 +1891,20 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Este link de revisión no es válido.
-            code: review_link_invalid
+            error: No encontramos esta reunión.
+            code: meeting_not_found
+    ShareNotFound:
+      description: The link is off, was replaced or never existed (share_link_invalid), or the scene or file does not exist in that meeting (scene_not_found, media_missing).
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Este link no está disponible.
+            code: share_link_invalid
     Conflict:
       description: The request clashes with the current state. The code says how.
       headers:
@@ -1564,8 +1915,8 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: La ronda ya está cerrada.
-            code: round_closed
+            error: Esta reunión todavía se está procesando.
+            code: meeting_processing
     TooManyRequests:
       description: Too many requests (rate_limited).
       headers:
@@ -1578,7 +1929,7 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Demasiados intentos. Espera unos minutos e intenta de nuevo.
+            error: Demasiados pedidos. Espera un momento e intenta de nuevo.
             code: rate_limited
     InternalError:
       description: The API failed. The X-Request-ID finds it in the log.
@@ -1592,6 +1943,126 @@ components:
           example:
             error: Ocurrió un error inesperado. Intenta de nuevo.
             code: internal_error
+    Media:
+      description: The whole file
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        video/mp4:
+          schema:
+            type: string
+            format: binary
+    MediaRange:
+      description: The requested byte range
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        video/mp4:
+          schema:
+            type: string
+            format: binary
+    ClipVideo:
+      description: The whole clip
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        video/mp4:
+          schema:
+            type: string
+            format: binary
+    Jpeg:
+      description: A JPEG image
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        image/jpeg:
+          schema:
+            type: string
+            format: binary
+    Subtitles:
+      description: The subtitles, one cue per segment with the speaker label
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        text/vtt:
+          schema:
+            type: string
+          example: "WEBVTT\n\n00:00:13.807 --> 00:00:20.254\n<v Lucía>Como ven en pantalla, las ventas crecieron un 12 %.\n\n"
+    Transcript:
+      description: The segments in time order
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [items]
+            properties:
+              items:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Segment"
+          example:
+            items:
+              - id: 301
+                speaker_id: 21
+                start_ms: 0
+                end_ms: 6232
+                text: Hola a todos, soy Lucía, de ventas.
+                edited: false
+                words:
+                  - {text: Hola, start_ms: 30, end_ms: 280}
+                  - {text: a, start_ms: 280, end_ms: 350}
+                  - {text: "todos,", start_ms: 350, end_ms: 1070}
+    Scenes:
+      description: The scenes in time order
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [items]
+            properties:
+              items:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scene"
+          example:
+            items:
+              - id: 31
+                start_ms: 15000
+                description: Diapositiva de resultados con el crecimiento de ventas y la región norte por debajo de la meta.
+                visible_text: "Ventas +12 por ciento\nRegión norte por debajo de la meta"
+    AskStream:
+      description: A stream of events (citation, delta, done, error). See «Preguntar» in the description of the API.
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/RequestId"
+      content:
+        text/event-stream:
+          schema:
+            type: string
+          x-sse-events:
+            citation:
+              $ref: "#/components/schemas/AskCitation"
+            delta:
+              $ref: "#/components/schemas/AskDelta"
+            done:
+              type: object
+              additionalProperties: false
+            error:
+              $ref: "#/components/schemas/Error"
+          example: "event: delta\ndata: {\"text\":\"Se mostró un crecimiento de 12 % en ventas \"}\n\nevent: citation\ndata: {\"marker\":\"[Revisión trimestral · 00:15]\",\"meeting_id\":7,\"meeting_title\":\"Revisión trimestral\",\"at_ms\":15000,\"scene_id\":31}\n\nevent: delta\ndata: {\"text\":\"[Revisión trimestral · 00:15].\"}\n\nevent: done\ndata: {}\n\n"
   schemas:
     Health:
       type: object
@@ -1623,35 +2094,31 @@ components:
             - method_not_allowed
             - invalid_session
             - invalid_credentials
-            - unauthorized
-            - forbidden
             - cross_origin
             - not_found
-            - project_not_found
-            - review_link_invalid
-            - version_not_found
-            - comment_not_found
+            - meeting_not_found
+            - share_link_invalid
+            - segment_not_found
+            - speaker_not_found
+            - suggestion_not_found
+            - scene_not_found
             - task_not_found
-            - verification_not_found
-            - frame_missing
+            - clip_not_found
             - media_missing
-            - conflict
             - email_taken
-            - project_approved
-            - version_processing
-            - upload_not_allowed
-            - tasks_not_ready
-            - version_not_latest
-            - version_approved
-            - round_closed
-            - no_changes_to_request
-            - tasks_not_retryable
-            - verification_not_retryable
+            - meeting_processing
+            - meeting_not_failed
+            - transcript_not_ready
+            - notes_unavailable
+            - clip_not_ready
             - rate_limited
+            - ai_unavailable
             - unavailable
-            - assistant_failed
             - internal_error
-    Editor:
+    Cursor:
+      type: [string, "null"]
+      description: Send it as `before` to get the next page; null on the last page
+    Account:
       type: object
       additionalProperties: false
       required: [id, name, email]
@@ -1659,343 +2126,548 @@ components:
         id: {type: integer, format: int64}
         name: {type: string}
         email: {type: string}
+    SignupInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, password]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        email: {type: string, minLength: 3, maxLength: 254}
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: From 8 characters up to 72 bytes in UTF-8, the limit of bcrypt
     LoginInput:
       type: object
       additionalProperties: false
       required: [email, password]
       properties:
-        email: {type: string}
-        password: {type: string}
-    ProjectInput:
+        email: {type: string, minLength: 1, maxLength: 254}
+        password: {type: string, minLength: 1, maxLength: 72}
+    Limits:
       type: object
       additionalProperties: false
-      required: [name, client]
+      required: [recording, clip]
       properties:
-        name: {type: string, maxLength: 120}
-        client: {type: string, maxLength: 120}
-    FrameRate:
-      type: object
-      additionalProperties: false
-      required: [num, den]
-      properties:
-        num: {type: integer, minimum: 1}
-        den: {type: integer, minimum: 1}
-    Media:
-      type: object
-      additionalProperties: false
-      required: [duration_ms, frame_rate, width, height, has_audio]
-      properties:
-        duration_ms: {type: integer, format: int64}
-        frame_rate:
-          $ref: "#/components/schemas/FrameRate"
-        width: {type: integer}
-        height: {type: integer}
-        has_audio: {type: boolean}
-    VersionStatus:
-      type: string
-      enum: [processing, ready, failed]
-    Decision:
-      type: string
-      enum: [changes_requested, approved]
-    TasksStatus:
-      type: string
-      enum: [generating, ready, failed]
-    Version:
-      type: object
-      additionalProperties: false
-      required: [number, status, failure, media, decision, decided_by, decided_at, tasks_status, created_at, ready_at]
-      properties:
-        number: {type: integer, minimum: 1}
-        status:
-          $ref: "#/components/schemas/VersionStatus"
-        failure:
-          type: [string, "null"]
-          description: Why the processing failed, in Spanish and ready to show. Reviewers never see failed versions.
-        media:
-          description: Present once the version is ready
-          oneOf:
-            - $ref: "#/components/schemas/Media"
-            - type: "null"
-        decision:
-          oneOf:
-            - $ref: "#/components/schemas/Decision"
-            - type: "null"
-        decided_by: {type: [string, "null"]}
-        decided_at: {type: [string, "null"], format: date-time}
-        tasks_status:
-          description: The generation of tasks of the round that requested changes
-          oneOf:
-            - $ref: "#/components/schemas/TasksStatus"
-            - type: "null"
-        created_at: {type: string, format: date-time}
-        ready_at: {type: [string, "null"], format: date-time}
-    Can:
-      type: object
-      additionalProperties: false
-      required: [upload, comment, request_changes, approve, confirm, retry_tasks]
-      properties:
-        upload: {type: boolean}
-        comment: {type: boolean}
-        request_changes: {type: boolean}
-        approve: {type: boolean}
-        confirm: {type: boolean}
-        retry_tasks: {type: boolean}
-    VersionDetail:
-      type: object
-      additionalProperties: false
-      required: [number, status, failure, media, decision, decided_by, decided_at, tasks_status, created_at, ready_at, waveform, is_latest, new_comments, open_tasks, can]
-      properties:
-        number: {type: integer, minimum: 1}
-        status:
-          $ref: "#/components/schemas/VersionStatus"
-        failure: {type: [string, "null"]}
-        media:
-          oneOf:
-            - $ref: "#/components/schemas/Media"
-            - type: "null"
-        decision:
-          oneOf:
-            - $ref: "#/components/schemas/Decision"
-            - type: "null"
-        decided_by: {type: [string, "null"]}
-        decided_at: {type: [string, "null"], format: date-time}
-        tasks_status:
-          oneOf:
-            - $ref: "#/components/schemas/TasksStatus"
-            - type: "null"
-        created_at: {type: string, format: date-time}
-        ready_at: {type: [string, "null"], format: date-time}
-        waveform:
-          type: array
-          description: Peaks of the audio between 0 and 1; empty while the version is not ready
-          items: {type: number, minimum: 0, maximum: 1}
-        is_latest: {type: boolean}
-        new_comments:
-          type: integer
-          description: Comments of this version not yet part of a decision
-        open_tasks:
-          type: integer
-          description: Open tasks that this version carries
-        can:
-          $ref: "#/components/schemas/Can"
-    ProjectStatus:
-      type: string
-      enum: [no_versions, processing, in_review, changes_requested, approved]
-    ProjectSummary:
-      type: object
-      additionalProperties: false
-      required: [id, name, client, status, latest, created_at, updated_at]
-      properties:
-        id: {type: integer, format: int64}
-        name: {type: string}
-        client: {type: string}
-        status:
-          $ref: "#/components/schemas/ProjectStatus"
-        latest:
-          oneOf:
-            - $ref: "#/components/schemas/Version"
-            - type: "null"
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-    UploadLimits:
-      type: object
-      additionalProperties: false
-      required: [max_bytes, max_duration_ms, formats]
-      properties:
-        max_bytes: {type: integer, format: int64}
-        max_duration_ms: {type: integer, format: int64}
-        formats:
-          type: array
-          items: {type: string}
-    ProjectDetail:
-      type: object
-      additionalProperties: false
-      required: [id, name, client, status, review_token, versions, latest_number, can, upload_limits, created_at, updated_at]
-      properties:
-        id: {type: integer, format: int64}
-        name: {type: string}
-        client: {type: string}
-        status:
-          $ref: "#/components/schemas/ProjectStatus"
-        review_token:
-          type: [string, "null"]
-          description: Only the editor receives it; it is the secret of the link for the client
-        versions:
-          type: array
-          description: One entry per number, in order. A failed upload that was retried shows only the retry.
-          items:
-            $ref: "#/components/schemas/Version"
-        latest_number: {type: [integer, "null"]}
-        can:
+        recording:
           type: object
           additionalProperties: false
-          required: [upload]
+          required: [max_bytes, max_duration_ms, extensions, media_types]
           properties:
-            upload: {type: boolean}
-        upload_limits:
-          description: Only the editor receives them
-          oneOf:
-            - $ref: "#/components/schemas/UploadLimits"
-            - type: "null"
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
+            max_bytes: {type: integer, format: int64}
+            max_duration_ms: {type: integer, format: int64}
+            extensions:
+              type: array
+              items: {type: string}
+            media_types:
+              type: array
+              items: {type: string}
+        clip:
+          type: object
+          additionalProperties: false
+          required: [min_duration_ms, max_duration_ms]
+          properties:
+            min_duration_ms: {type: integer, format: int64}
+            max_duration_ms: {type: integer, format: int64}
     UploadInput:
       type: object
-      required: [file]
+      required: [source, file]
       properties:
+        title:
+          type: string
+          maxLength: 120
+          description: Empty or missing takes the file name without its extension
+        source:
+          $ref: "#/components/schemas/Source"
         file:
           type: string
           format: binary
-          description: The video, MP4 or MOV
-    TranscriptSegment:
+          description: MP4, MOV, WebM, MP3, M4A or WAV, up to 2 GB and 60 minutes
+    Source:
+      type: string
+      enum: [upload, screen, camera]
+      description: How the recording was made; screen and camera come from the recorder of the web
+    MeetingInput:
       type: object
       additionalProperties: false
-      required: [start_ms, end_ms, text]
+      required: [title]
       properties:
-        start_ms: {type: integer, format: int64}
-        end_ms: {type: integer, format: int64}
-        text: {type: string}
-    Point:
+        title: {type: string, minLength: 1, maxLength: 120}
+    MeetingStatus:
+      type: string
+      enum: [processing, ready, failed]
+    Stage:
+      type: string
+      enum: [prepare, diarize, transcribe, scenes, notes]
+    StageState:
+      type: string
+      enum: [pending, running, done, skipped, failed]
+    StageProgress:
       type: object
       additionalProperties: false
-      required: [x, y]
+      required: [name, state]
       properties:
-        x: {type: number, minimum: 0, maximum: 1}
-        y: {type: number, minimum: 0, maximum: 1}
-    Stroke:
+        name:
+          $ref: "#/components/schemas/Stage"
+        state:
+          $ref: "#/components/schemas/StageState"
+    Failure:
       type: object
       additionalProperties: false
-      required: [tool, points]
-      description: A pen needs at least one point; a rect and an arrow, exactly two. Coordinates are fractions of the frame.
+      required: [stage, message]
       properties:
-        tool:
+        stage:
+          $ref: "#/components/schemas/Stage"
+        message:
           type: string
-          enum: [pen, rect, arrow]
-        points:
-          type: array
-          maxItems: 500
-          items:
-            $ref: "#/components/schemas/Point"
-    Comment:
+          description: Why it failed, in Spanish and ready to show
+    SpeakerChip:
       type: object
       additionalProperties: false
-      required: [id, frame, author, body, drawing, no_change, created_at, updated_at]
+      required: [id, number, label]
       properties:
         id: {type: integer, format: int64}
-        frame: {type: integer, minimum: 0}
-        author: {type: string}
-        body: {type: string}
-        drawing:
-          type: array
-          items:
-            $ref: "#/components/schemas/Stroke"
-        no_change:
-          type: boolean
-          description: The AI found nothing to change in it, so it did not become a task
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-    CommentInput:
-      type: object
-      additionalProperties: false
-      required: [frame, author, body]
-      properties:
-        frame: {type: integer, minimum: 0}
-        author: {type: string, maxLength: 80}
-        body: {type: string, maxLength: 2000}
-        drawing:
-          type: array
-          maxItems: 50
-          items:
-            $ref: "#/components/schemas/Stroke"
-    CommentEditInput:
-      type: object
-      additionalProperties: false
-      required: [body]
-      properties:
-        body: {type: string, maxLength: 2000}
-        drawing:
-          type: array
-          maxItems: 50
-          items:
-            $ref: "#/components/schemas/Stroke"
-    DecisionInput:
-      type: object
-      additionalProperties: false
-      required: [decision, author]
-      properties:
-        decision:
-          $ref: "#/components/schemas/Decision"
-        author: {type: string, maxLength: 80}
-    ConfirmationInput:
-      type: object
-      additionalProperties: false
-      required: [confirmation, author]
-      properties:
-        confirmation:
+        number:
+          type: integer
+          minimum: 1
+          description: Picks the color of the speaker in the web
+        label:
           type: string
-          enum: [closed, reopened]
-        author: {type: string, maxLength: 80}
-    Verification:
+          description: The name, or «Hablante N» while it has none
+    MeetingRef:
       type: object
       additionalProperties: false
-      required: [id, status, verdict, explanation, confirmation, confirmed_by, confirmed_at]
-      properties:
-        id: {type: integer, format: int64}
-        status:
-          type: string
-          enum: [pending, done, failed]
-        verdict:
-          type: [string, "null"]
-          enum: [resolved, unresolved, unconfirmed, null]
-          description: What the AI concluded; unconfirmed when it cannot tell
-        explanation:
-          type: [string, "null"]
-          description: The reasoning of the AI, or why the verification failed
-        confirmation:
-          type: [string, "null"]
-          enum: [closed, reopened, null]
-        confirmed_by: {type: [string, "null"]}
-        confirmed_at: {type: [string, "null"], format: date-time}
-    Task:
-      type: object
-      additionalProperties: false
-      required: [id, title, at_ms, origin_number, status, carried, comment_ids, verification]
+      required: [id, title, recorded_at]
       properties:
         id: {type: integer, format: int64}
         title: {type: string}
-        at_ms: {type: integer, format: int64}
-        origin_number:
-          type: integer
-          description: Number of the version whose round generated the task
-        status:
-          type: string
-          enum: [open, closed]
-        carried:
-          type: boolean
-          description: The task comes from an earlier round and still counts in this one
-        comment_ids:
-          type: array
-          items: {type: integer, format: int64}
-        verification:
-          oneOf:
-            - $ref: "#/components/schemas/Verification"
-            - type: "null"
-    TaskBoard:
+        recorded_at: {type: string, format: date-time}
+    MeetingSummary:
       type: object
       additionalProperties: false
-      required: [tasks_status, tasks, no_change_comment_ids]
+      required: [id, title, recorded_at, duration_ms, has_video, status, stage, speakers]
       properties:
-        tasks_status:
+        id: {type: integer, format: int64}
+        title: {type: string}
+        recorded_at:
+          type: string
+          format: date-time
+          description: The creation date written in the file, or the upload time when it has none
+        duration_ms: {type: integer, format: int64}
+        has_video:
+          type: boolean
+          description: With true the poster exists once `prepare` is done
+        status:
+          $ref: "#/components/schemas/MeetingStatus"
+        stage:
+          description: The stage running or the one that failed; null when ready
           oneOf:
-            - $ref: "#/components/schemas/TasksStatus"
+            - $ref: "#/components/schemas/Stage"
             - type: "null"
+        speakers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpeakerChip"
+    MeetingCan:
+      type: object
+      additionalProperties: false
+      required: [retry, regenerate_notes, edit_transcript, create_clip]
+      properties:
+        retry: {type: boolean}
+        regenerate_notes: {type: boolean}
+        edit_transcript: {type: boolean}
+        create_clip: {type: boolean}
+    Meeting:
+      type: object
+      additionalProperties: false
+      required: [id, title, recorded_at, created_at, source, duration_ms, has_video, width, height, has_speech, status, stage, stages, failure, waveform, speakers, notes_stale, suggested_questions, share_token, can]
+      properties:
+        id: {type: integer, format: int64}
+        title: {type: string}
+        recorded_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        source:
+          $ref: "#/components/schemas/Source"
+        duration_ms: {type: integer, format: int64}
+        has_video: {type: boolean}
+        width:
+          type: [integer, "null"]
+          description: Of the normalized video, already rotated; null without video
+        height: {type: [integer, "null"]}
+        has_speech:
+          type: [boolean, "null"]
+          description: Null until `diarize` or `transcribe` decide; false shows «No se detectó voz en esta grabación»
+        status:
+          $ref: "#/components/schemas/MeetingStatus"
+        stage:
+          oneOf:
+            - $ref: "#/components/schemas/Stage"
+            - type: "null"
+        stages:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/StageProgress"
+        failure:
+          oneOf:
+            - $ref: "#/components/schemas/Failure"
+            - type: "null"
+        waveform:
+          type: array
+          description: 1000 peaks between 0 and 1, empty until `prepare` is done; flat without audio
+          maxItems: 1000
+          items: {type: number, minimum: 0, maximum: 1}
+        speakers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpeakerChip"
+        notes_stale:
+          type: boolean
+          description: The transcript changed after the notes were written
+        suggested_questions:
+          type: array
+          maxItems: 3
+          items: {type: string}
+        share_token:
+          type: [string, "null"]
+          description: The token of the link of the meeting, null when it is off
+        can:
+          $ref: "#/components/schemas/MeetingCan"
+    SharedMeeting:
+      type: object
+      additionalProperties: false
+      required: [title, recorded_at, duration_ms, has_video, width, height, has_speech, waveform, speakers]
+      description: Only a ready meeting can be opened by its link; one processing or failed answers share_link_invalid
+      properties:
+        title: {type: string}
+        recorded_at: {type: string, format: date-time}
+        duration_ms: {type: integer, format: int64}
+        has_video: {type: boolean}
+        width: {type: [integer, "null"]}
+        height: {type: [integer, "null"]}
+        has_speech: {type: boolean}
+        waveform:
+          type: array
+          maxItems: 1000
+          items: {type: number, minimum: 0, maximum: 1}
+        speakers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpeakerChip"
+    Word:
+      type: object
+      additionalProperties: false
+      required: [text, start_ms, end_ms]
+      properties:
+        text:
+          type: string
+          description: The word with its punctuation, as written in `text`
+        start_ms: {type: integer, format: int64}
+        end_ms: {type: integer, format: int64}
+    Segment:
+      type: object
+      additionalProperties: false
+      required: [id, speaker_id, start_ms, end_ms, text, edited, words]
+      properties:
+        id: {type: integer, format: int64}
+        speaker_id: {type: integer, format: int64}
+        start_ms: {type: integer, format: int64}
+        end_ms: {type: integer, format: int64}
+        text:
+          type: string
+          description: The words joined by single spaces
+        edited:
+          type: boolean
+          description: The user corrected the text
+        words:
+          type: array
+          items:
+            $ref: "#/components/schemas/Word"
+    SegmentInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        text: {type: string, minLength: 1, maxLength: 2000}
+        speaker_id: {type: integer, format: int64, minimum: 1}
+    Speaker:
+      type: object
+      additionalProperties: false
+      required: [id, number, name, label, segment_count]
+      properties:
+        id: {type: integer, format: int64}
+        number: {type: integer, minimum: 1}
+        name:
+          type: [string, "null"]
+          description: The name the user gave, null while it has none
+        label:
+          type: string
+          description: The name, or «Hablante N»
+        segment_count: {type: integer, minimum: 0}
+    SpeakerDetail:
+      type: object
+      additionalProperties: false
+      required: [id, number, name, label, segment_count, suggestions]
+      properties:
+        id: {type: integer, format: int64}
+        number: {type: integer, minimum: 1}
+        name: {type: [string, "null"]}
+        label: {type: string}
+        segment_count: {type: integer, minimum: 0}
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Suggestion"
+    Suggestion:
+      type: object
+      additionalProperties: false
+      required: [id, name, at_ms, segment_id]
+      properties:
+        id: {type: integer, format: int64}
+        name: {type: string}
+        at_ms:
+          type: integer
+          format: int64
+          description: The moment the person introduced themselves
+        segment_id: {type: integer, format: int64}
+    SpeakerInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 60
+    Scene:
+      type: object
+      additionalProperties: false
+      required: [id, start_ms, description, visible_text]
+      properties:
+        id: {type: integer, format: int64}
+        start_ms: {type: integer, format: int64}
+        description:
+          type: [string, "null"]
+          description: What the frame shows, written by the AI
+        visible_text:
+          type: [string, "null"]
+          description: The legible text of the frame, line by line; empty when there is none
+    Chapter:
+      type: object
+      additionalProperties: false
+      required: [id, title, summary, start_ms, scene_id]
+      properties:
+        id: {type: integer, format: int64}
+        title: {type: string}
+        summary: {type: string}
+        start_ms: {type: integer, format: int64}
+        scene_id:
+          type: [integer, "null"]
+          format: int64
+          description: The scene for the thumbnail; null without video
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [id, text, at_ms, segment_id, scene_id]
+      properties:
+        id: {type: integer, format: int64}
+        text: {type: string}
+        at_ms:
+          type: integer
+          format: int64
+          description: The start of the segment that backs it, or of its scene when it was only on screen
+        segment_id: {type: [integer, "null"], format: int64}
+        scene_id: {type: [integer, "null"], format: int64}
+    TaskOwner:
+      type: object
+      additionalProperties: false
+      required: [key, label, speaker_id]
+      properties:
+        key:
+          type: string
+          description: Groups the tasks of the same person across meetings; send it as `owner` to filter
+        label: {type: string}
+        speaker_id:
+          type: [integer, "null"]
+          format: int64
+          description: When the owner is a speaker of the meeting of the task
+    FollowUp:
+      type: object
+      additionalProperties: false
+      required: [id, status, quote, at_ms, segment_id, meeting]
+      properties:
+        id: {type: integer, format: int64}
+        status:
+          type: string
+          enum: [progressed, done, blocked]
+          description: What the later meeting said; it never changes the task
+        quote:
+          type: string
+          description: The words of the transcript that mention the task
+        at_ms: {type: integer, format: int64}
+        segment_id: {type: integer, format: int64}
+        meeting:
+          $ref: "#/components/schemas/MeetingRef"
+    Task:
+      type: object
+      additionalProperties: false
+      required: [id, text, owner, due_on, due_text, at_ms, segment_id, scene_id, done, done_at, meeting, follow_ups]
+      properties:
+        id: {type: integer, format: int64}
+        text: {type: string}
+        owner:
+          oneOf:
+            - $ref: "#/components/schemas/TaskOwner"
+            - type: "null"
+        due_on:
+          type: [string, "null"]
+          format: date
+          description: The date when the meeting said one that can be placed in the calendar
+        due_text:
+          type: [string, "null"]
+          description: The date as it was said («para el viernes»)
+        at_ms: {type: integer, format: int64}
+        segment_id: {type: [integer, "null"], format: int64}
+        scene_id: {type: [integer, "null"], format: int64}
+        done: {type: boolean}
+        done_at: {type: [string, "null"], format: date-time}
+        meeting:
+          $ref: "#/components/schemas/MeetingRef"
+        follow_ups:
+          type: array
+          items:
+            $ref: "#/components/schemas/FollowUp"
+    SharedTask:
+      type: object
+      additionalProperties: false
+      required: [id, text, owner, due_on, due_text, at_ms, segment_id, scene_id, done]
+      properties:
+        id: {type: integer, format: int64}
+        text: {type: string}
+        owner:
+          oneOf:
+            - $ref: "#/components/schemas/TaskOwner"
+            - type: "null"
+        due_on: {type: [string, "null"], format: date}
+        due_text: {type: [string, "null"]}
+        at_ms: {type: integer, format: int64}
+        segment_id: {type: [integer, "null"], format: int64}
+        scene_id: {type: [integer, "null"], format: int64}
+        done: {type: boolean}
+    TaskInput:
+      type: object
+      additionalProperties: false
+      required: [done]
+      properties:
+        done: {type: boolean}
+    TaskFilters:
+      type: object
+      additionalProperties: false
+      required: [owners, meetings]
+      properties:
+        owners:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, label, open_count]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              open_count: {type: integer, minimum: 1}
+        meetings:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, recorded_at, open_count]
+            properties:
+              id: {type: integer, format: int64}
+              title: {type: string}
+              recorded_at: {type: string, format: date-time}
+              open_count: {type: integer, minimum: 1}
+    Notes:
+      type: object
+      additionalProperties: false
+      required: [summary, generated_at, stale, chapters, decisions, tasks]
+      properties:
+        summary: {type: [string, "null"]}
+        generated_at: {type: [string, "null"], format: date-time}
+        stale:
+          type: boolean
+          description: The transcript changed after `generated_at`
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Chapter"
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Decision"
         tasks:
           type: array
           items:
             $ref: "#/components/schemas/Task"
-        no_change_comment_ids:
+    SharedNotes:
+      type: object
+      additionalProperties: false
+      required: [summary, generated_at, chapters, decisions, tasks]
+      properties:
+        summary: {type: [string, "null"]}
+        generated_at: {type: [string, "null"], format: date-time}
+        chapters:
           type: array
-          items: {type: integer, format: int64}
+          items:
+            $ref: "#/components/schemas/Chapter"
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Decision"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SharedTask"
+    ShareInput:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    Highlight:
+      type: object
+      additionalProperties: false
+      required: [start, end]
+      properties:
+        start: {type: integer, minimum: 0}
+        end: {type: integer, minimum: 1}
+    SearchHit:
+      type: object
+      additionalProperties: false
+      required: [kind, meeting, at_ms, segment_id, scene_id, speaker, text, highlights]
+      properties:
+        kind:
+          type: string
+          enum: [speech, screen]
+          description: speech is a segment; screen is a scene, shown under «En pantalla» with its thumbnail
+        meeting:
+          $ref: "#/components/schemas/MeetingRef"
+        at_ms: {type: integer, format: int64}
+        segment_id: {type: [integer, "null"], format: int64}
+        scene_id: {type: [integer, "null"], format: int64}
+        speaker:
+          oneOf:
+            - $ref: "#/components/schemas/SpeakerChip"
+            - type: "null"
+        text:
+          type: string
+          description: The whole segment, or up to 240 characters of the scene around the first match
+        highlights:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Highlight"
     ChatMessage:
       type: object
       additionalProperties: false
@@ -2005,7 +2677,7 @@ components:
           type: string
           enum: [user, assistant]
         content: {type: string, minLength: 1, maxLength: 2000}
-    AssistantInput:
+    AskInput:
       type: object
       additionalProperties: false
       required: [messages]
@@ -2017,3 +2689,85 @@ components:
           description: The whole conversation, ending with a user message
           items:
             $ref: "#/components/schemas/ChatMessage"
+    AskCitation:
+      type: object
+      additionalProperties: false
+      description: The data of a citation event
+      required: [marker, meeting_id, meeting_title, at_ms, scene_id]
+      properties:
+        marker:
+          type: string
+          description: The exact text of the citation inside the answer, as «[Título · mm:ss]»
+        meeting_id: {type: integer, format: int64}
+        meeting_title: {type: string}
+        at_ms: {type: integer, format: int64}
+        scene_id:
+          type: [integer, "null"]
+          format: int64
+          description: The scene on screen at that moment, for the thumbnail
+    AskDelta:
+      type: object
+      additionalProperties: false
+      description: The data of a delta event
+      required: [text]
+      properties:
+        text: {type: string}
+    ClipBound:
+      type: object
+      additionalProperties: false
+      required: [segment_id, word]
+      properties:
+        segment_id: {type: integer, format: int64, minimum: 1}
+        word:
+          type: integer
+          minimum: 0
+          description: Index of the word inside `words` of the segment
+    ClipInput:
+      type: object
+      additionalProperties: false
+      required: [title, start, end]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 120}
+        start:
+          $ref: "#/components/schemas/ClipBound"
+        end:
+          $ref: "#/components/schemas/ClipBound"
+    ClipStatus:
+      type: string
+      enum: [processing, ready, failed]
+    Clip:
+      type: object
+      additionalProperties: false
+      required: [id, title, start_ms, end_ms, status, failure, share_token, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        title: {type: string}
+        start_ms: {type: integer, format: int64}
+        end_ms: {type: integer, format: int64}
+        status:
+          $ref: "#/components/schemas/ClipStatus"
+        failure:
+          type: [string, "null"]
+          description: Why the render failed, in Spanish; a failed clip can only be deleted
+        share_token: {type: [string, "null"]}
+        created_at: {type: string, format: date-time}
+    SharedClip:
+      type: object
+      additionalProperties: false
+      required: [title, start_ms, end_ms, width, height, meeting]
+      properties:
+        title: {type: string}
+        start_ms:
+          type: integer
+          format: int64
+          description: The moment of the meeting where the clip starts
+        end_ms: {type: integer, format: int64}
+        width: {type: integer}
+        height: {type: integer}
+        meeting:
+          type: object
+          additionalProperties: false
+          required: [title, recorded_at]
+          properties:
+            title: {type: string}
+            recorded_at: {type: string, format: date-time}
