@@ -4,153 +4,158 @@ Cada feature tiene su historia de usuario y sus criterios en formato dado / cuan
 
 | # | Feature | Usuario |
 |---|---|---|
-| F1 | Acceso del editor | Editor |
-| F2 | Proyectos | Editor |
-| F3 | Versiones | Editor |
-| F4 | Link de revisión | Cliente |
-| F5 | Reproductor | Ambos |
-| F6 | Comentarios | Cliente |
-| F7 | Decisión del cliente | Cliente |
-| F8 | Tareas con IA | Ambos |
-| F9 | Verificación con IA | Ambos |
-| F10 | Transcripción | Ambos |
-| F11 | Asistente | Ambos |
+| F1 | Cuenta | Usuario |
+| F2 | Biblioteca | Usuario |
+| F3 | Subir una grabación | Usuario |
+| F4 | Grabar desde el navegador | Usuario |
+| F5 | Procesamiento | Usuario |
+| F6 | Reproductor y transcripción | Ambos |
+| F7 | Hablantes | Usuario |
+| F8 | Corregir la transcripción | Usuario |
+| F9 | Escenas | Ambos |
+| F10 | Notas con IA | Ambos |
+| F11 | Pendientes y seguimiento | Usuario |
+| F12 | Preguntar | Usuario |
+| F13 | Clips | Ambos |
+| F14 | Compartir | Ambos |
 
-## F1 · Acceso del editor
+## F1 · Cuenta
 
-Como editor, quiero entrar con mi correo y contraseña para gestionar los proyectos de la productora.
+Como usuario, quiero crear mi cuenta y entrar con mi correo para tener mi biblioteca de reuniones.
 
-- **CA1.1** Dado un editor con cuenta, cuando ingresa correo y contraseña correctos, entonces entra a la lista de proyectos.
-- **CA1.2** Dado un correo o una contraseña incorrectos, cuando intenta entrar, entonces ve «El correo o la contraseña no son correctos» bajo el formulario, sin indicar cuál de los dos falló.
-- **CA1.3** Dado un campo vacío, cuando intenta entrar, entonces el error aparece bajo ese campo y no se envía nada.
-- **CA1.4** Dado alguien sin sesión, cuando abre cualquier pantalla del editor, entonces va al login y, al entrar, vuelve a la pantalla que había pedido.
-- **CA1.5** Dado un editor con sesión, cuando pulsa «Cerrar sesión», entonces vuelve al login y las pantallas del editor dejan de responderle.
-- **CA1.6** Dado un editor cuya sesión venció, cuando hace cualquier acción, entonces va al login sin perder la pantalla en la que estaba.
-- **CA1.7** Dado el campo de contraseña, cuando pulsa el ojo, entonces la contraseña se muestra u oculta.
+- **CA1.1** Dado alguien sin cuenta, cuando se registra con nombre, correo y una contraseña válida, entonces entra a su biblioteca vacía.
+- **CA1.2** Dado un correo ya registrado, cuando intenta registrarse con él, entonces ve «Ya hay una cuenta con este correo» bajo el campo.
+- **CA1.3** Dado un usuario con cuenta, cuando entra con su correo y contraseña, entonces ve su biblioteca; con datos incorrectos ve «El correo o la contraseña no son correctos», sin decir cuál falló.
+- **CA1.4** Dado un campo vacío o inválido, cuando envía el formulario, entonces el error aparece bajo ese campo y no se envía nada.
+- **CA1.5** Dado alguien sin sesión, cuando abre una pantalla de la app, entonces va al acceso y, al entrar, vuelve a la pantalla que había pedido.
+- **CA1.6** Dado un usuario con sesión, cuando cierra sesión, entonces vuelve al acceso y la app deja de responderle.
+- **CA1.7** Dados dos usuarios, cuando uno abre la dirección de una reunión del otro, entonces ve «No encontramos esta reunión», igual que si no existiera.
 
-## F2 · Proyectos
+## F2 · Biblioteca
 
-Como editor, quiero ver y crear los proyectos de la productora para saber en qué estado está cada pieza.
+Como usuario, quiero ver y buscar todas mis reuniones para encontrar rápido lo que se dijo.
 
-- **CA2.1** Dados proyectos existentes, cuando el editor abre la lista, entonces ve una tarjeta por proyecto con la portada de su última versión, nombre, cliente, versión actual y estado, ordenadas por la última actividad.
-- **CA2.2** El estado de cada proyecto es uno de: «Sin versiones», «Procesando», «En revisión», «Cambios pedidos» o «Aprobado», y se deriva de su última versión.
-- **CA2.3** Dado ningún proyecto, cuando el editor abre la lista, entonces ve una invitación a crear el primero con su botón.
-- **CA2.4** Dado el formulario de nuevo proyecto, cuando ingresa nombre y cliente, entonces el proyecto se crea con su link de revisión y el editor entra a él.
-- **CA2.5** Dado un nombre o cliente vacío o solo con espacios, cuando intenta crear, entonces ve el error bajo el campo.
-- **CA2.6** Dada la lista cargando, entonces se muestran tarjetas esqueleto, nunca un mensaje de lista vacía.
+- **CA2.1** Dado un usuario con reuniones, cuando abre la biblioteca, entonces las ve de la más reciente a la más antigua, con miniatura, título, fecha, duración, hablantes y estado.
+- **CA2.2** Dado un usuario sin reuniones, cuando abre la biblioteca, entonces ve cómo subir o grabar la primera.
+- **CA2.3** Dada una búsqueda de al menos dos letras, cuando la escribe, entonces ve los fragmentos de todas sus reuniones que la contienen, sin distinguir mayúsculas ni tildes, con la reunión, el hablante, el momento y la coincidencia resaltada; al tocar uno, la reunión se abre en ese momento.
+- **CA2.4** Dada una reunión, cuando le cambia el título, entonces el título nuevo aparece en toda la app.
+- **CA2.5** Dada una reunión, cuando la borra y confirma, entonces desaparecen la reunión, sus archivos, sus clips y sus links, y sus tareas dejan de aparecer en «Pendientes».
 
-## F3 · Versiones
+## F3 · Subir una grabación
 
-Como editor, quiero subir cada versión del video para que el cliente la revise.
+Como usuario, quiero subir una grabación que ya tengo para obtener sus notas.
 
-- **CA3.1** Dado un proyecto sin versiones o con cambios pedidos sobre la última, cuando el editor elige un archivo válido, entonces la subida muestra su progreso y, al terminar, la versión aparece con el número siguiente y el estado «Procesando».
-- **CA3.2** Dado un proyecto cuya última versión está en revisión, procesando o aprobada, entonces la opción de subir no está disponible y se explica por qué.
-- **CA3.3** Dado un archivo que no es MP4 ni MOV o que supera 1 GB, cuando el editor lo elige, entonces se rechaza antes de subirlo, con el motivo.
-- **CA3.4** Dado un video de más de 10 minutos o un archivo dañado, cuando termina de subirse, entonces la versión se descarta, su número no se consume y el editor ve el motivo.
-- **CA3.5** Dada una versión procesando, cuando termina, entonces pasa a «Lista» con portada, forma de onda y transcripción, sin que el editor recargue la página.
-- **CA3.6** Dado un video sin audio, cuando se procesa, entonces queda lista con la forma de onda plana y sin transcripción.
-- **CA3.7** Dado un video vertical (9:16) o cuadrado, cuando se procesa, entonces la portada y el reproductor respetan su proporción.
-- **CA3.8** Dada una versión que falla en el procesamiento, entonces se descarta como en CA3.4 y el editor puede subir otra vez.
+- **CA3.1** Dado un archivo de un formato permitido, de hasta 60 minutos y 2 GB, cuando lo suelta o lo elige, entonces ve el avance de la subida y, al terminar, la reunión aparece procesándose.
+- **CA3.2** Dado un archivo de otro formato o de más de 2 GB, cuando lo elige, entonces ve el motivo antes de que empiece la subida.
+- **CA3.3** Dado un archivo de más de 60 minutos o que no es una grabación válida, cuando termina de subirse, entonces ve el motivo y no se crea la reunión.
+- **CA3.4** Dada una subida en curso, cuando la cancela, entonces se detiene y no queda ninguna reunión a medias.
+- **CA3.5** Dada una subida, cuando el título queda vacío, entonces la reunión toma el nombre del archivo sin la extensión.
 
-## F4 · Link de revisión
+## F4 · Grabar desde el navegador
 
-Como cliente, quiero entrar con un link, sin crear cuenta, para revisar mi proyecto.
+Como usuario, quiero grabar mi pantalla o mi cámara con el micrófono sin instalar nada.
 
-- **CA4.1** Dado un proyecto, cuando el editor pulsa «Copiar link», entonces el link queda en el portapapeles y el botón confirma «Copiado».
-- **CA4.2** Dado un cliente que abre el link por primera vez, cuando la página carga, entonces se le pide su nombre antes de mostrar el proyecto.
-- **CA4.3** Dado un nombre vacío o solo con espacios, cuando intenta continuar, entonces ve el error bajo el campo.
-- **CA4.4** Dado un cliente que ya escribió su nombre en ese navegador, cuando vuelve a abrir el link, entonces entra directo y puede cambiar su nombre desde «No soy {nombre}».
-- **CA4.5** Dado un link inexistente o mal copiado, cuando se abre, entonces se ve «Este link de revisión no es válido», sin datos de ningún proyecto.
-- **CA4.6** Dado un cliente con link, entonces solo accede a ese proyecto: ni a la lista, ni a otros proyectos, ni a las acciones del editor.
-- **CA4.7** Dado un proyecto sin versiones listas, cuando el cliente abre el link, entonces ve «Todavía no hay una versión para revisar»; si la última está procesando, ve que se está preparando y puede consultar las anteriores.
-- **CA4.8** Dado un proyecto aprobado, cuando el cliente abre el link, entonces ve la versión aprobada, quién la aprobó y cuándo, y todo es de solo lectura.
+- **CA4.1** Dado un navegador compatible, cuando elige «Pantalla» o «Cámara» y da los permisos, entonces ve la vista previa, el tiempo transcurrido y el nivel del micrófono mientras graba.
+- **CA4.2** Dada una grabación en curso, cuando la detiene, o deja de compartir la pantalla desde el navegador, entonces la grabación se sube sola como una reunión nueva.
+- **CA4.3** Dado un permiso denegado, cuando intenta grabar, entonces ve qué permiso falta y cómo darlo.
+- **CA4.4** Dada una grabación que llega a 60 minutos, cuando se cumple el límite, entonces se detiene y se sube sola.
+- **CA4.5** Dado un navegador que no puede grabar, cuando abre la grabación, entonces ve que puede subir un archivo en su lugar.
 
-## F5 · Reproductor
+## F5 · Procesamiento
 
-Como editor o cliente, quiero navegar el video cuadro a cuadro para ubicar exactamente lo que se comenta.
+Como usuario, quiero ver en qué va el procesamiento para saber cuándo estarán mis notas.
 
-- **CA5.1** Dada una versión lista, entonces el reproductor permite reproducir, pausar, avanzar y retroceder un cuadro, y saltar a cualquier punto de la línea de tiempo.
-- **CA5.2** El tiempo se muestra como minutos, segundos y cuadro (`01:23:12`), según los cuadros por segundo del video.
-- **CA5.3** En escritorio, la barra espaciadora reproduce o pausa y las flechas izquierda y derecha mueven un cuadro, salvo mientras se escribe en un campo.
-- **CA5.4** La línea de tiempo muestra la forma de onda del audio y una marca por cada comentario de la versión.
-- **CA5.5** Dada una marca, cuando se pulsa, entonces el video salta a ese cuadro, se pausa, muestra el dibujo del comentario y lo resalta en la lista.
-- **CA5.6** Dada una versión con transcripción, entonces los subtítulos se pueden activar y desactivar.
-- **CA5.7** Dado el selector de versión, cuando se elige una anterior, entonces se ve de solo lectura con sus comentarios, y un aviso permite volver a la última.
-- **CA5.8** En celular, el reproductor ocupa el ancho de la pantalla, los controles se usan con el dedo y el panel lateral pasa debajo.
+- **CA5.1** Dada una reunión procesándose, cuando la abre o la ve en la biblioteca, entonces ve la etapa actual (preparar, separar hablantes, transcribir, detectar escenas, redactar notas) y se actualiza sola.
+- **CA5.2** Dada una etapa terminada, cuando su resultado ya sirve (el video o la transcripción), entonces se puede ver aunque las etapas siguientes sigan corriendo.
+- **CA5.3** Dada una grabación sin voz, cuando termina de procesarse, entonces la reunión dice «No se detectó voz en esta grabación» y no tiene transcripción ni notas.
+- **CA5.4** Dado un procesamiento que falla, cuando el usuario abre la reunión, entonces ve en qué etapa falló y por qué, y puede reintentar desde esa etapa o borrarla.
+- **CA5.5** Dado un servidor que se reinicia a mitad de un procesamiento, cuando vuelve, entonces el procesamiento continúa sin intervención del usuario.
 
-## F6 · Comentarios
+## F6 · Reproductor y transcripción
 
-Como cliente, quiero comentar sobre el cuadro exacto y dibujar encima para que el editor entienda qué cambiar sin adivinar.
+Como usuario o invitado, quiero seguir la transcripción mientras veo el video y saltar a cualquier momento.
 
-- **CA6.1** Dada la última versión con la ronda abierta, cuando el cliente pulsa «Comentar», entonces el video se pausa y el comentario queda anclado a ese cuadro.
-- **CA6.2** Dado el comentario en edición, entonces el cliente puede dibujar sobre la imagen con lápiz, rectángulo o flecha, con mouse o con el dedo, y deshacer el último trazo.
-- **CA6.3** Dado un texto vacío o solo con espacios, cuando intenta guardar, entonces ve el error bajo el campo; un dibujo sin texto no basta.
-- **CA6.4** Dado un comentario guardado, entonces aparece en la lista ordenada por cuadro, con su tiempo, autor y una miniatura con el dibujo, y su marca en la línea de tiempo.
-- **CA6.5** Dado un comentario de la ronda abierta, cuando el cliente lo edita o lo borra, entonces la lista y la línea de tiempo se actualizan.
-- **CA6.6** Dada una ronda cerrada, una versión anterior o un proyecto aprobado, entonces los comentarios son de solo lectura.
-- **CA6.7** Dado el editor, entonces ve los comentarios pero no puede crearlos, editarlos ni borrarlos.
-- **CA6.8** Dado un comentario, cuando se pulsa en la lista, entonces el video salta a su cuadro y muestra su dibujo escalado al tamaño actual del reproductor.
+- **CA6.1** Dada una reunión lista, cuando reproduce, entonces la palabra que se está diciendo se resalta y la transcripción la mantiene a la vista, salvo que el usuario esté desplazándose por su cuenta; «Volver al momento actual» la recupera.
+- **CA6.2** Dada cualquier palabra de la transcripción, cuando la toca, entonces el video salta a esa palabra.
+- **CA6.3** Dada una búsqueda dentro de la reunión, cuando la escribe, entonces ve cuántas coincidencias hay, se resaltan y puede ir de una a otra.
+- **CA6.4** Dado el reproductor, cuando lo usa, entonces puede reproducir, pausar, saltar 5 segundos, cambiar la velocidad (1×, 1,25×, 1,5×, 2×) y activar los subtítulos; en escritorio, también con el teclado.
+- **CA6.5** Dada una grabación de solo audio, cuando la abre, entonces ve la forma de onda en lugar del video y todo lo demás funciona igual.
+- **CA6.6** Dada la línea de tiempo, cuando la ve, entonces distingue por color los tramos de cada hablante y las marcas de los capítulos.
 
-## F7 · Decisión del cliente
+## F7 · Hablantes
 
-Como cliente, quiero pedir cambios o aprobar la versión para cerrar cada ronda con una decisión clara.
+Como usuario, quiero poner nombre a cada voz para saber quién dijo qué.
 
-- **CA7.1** Dada la última versión lista con al menos un comentario nuevo o una tarea abierta, cuando el cliente pulsa «Pedir cambios», entonces confirma en un diálogo que resume cuántos comentarios y tareas abiertas envía, y la ronda se cierra.
-- **CA7.2** Dada una ronda sin comentarios nuevos ni tareas abiertas, entonces «Pedir cambios» no está disponible y se explica por qué.
-- **CA7.3** Dada la última versión lista, cuando el cliente pulsa «Aprobar», entonces el diálogo avisa cuántas tareas quedan abiertas y, al confirmar, la versión queda aprobada con su nombre y la fecha.
-- **CA7.4** Dado un proyecto aprobado, entonces el editor ve el estado «Aprobado» con quién y cuándo, y ya no puede subir versiones.
-- **CA7.5** Dada una versión procesando, una versión anterior o un proyecto aprobado, entonces ninguna decisión está disponible.
-- **CA7.6** Dado el editor, entonces no puede pedir cambios ni aprobar.
+- **CA7.1** Dado un hablante, cuando le pone nombre, entonces el nombre aparece en toda la reunión: transcripción, notas, tareas y respuestas nuevas de Preguntar.
+- **CA7.2** Dado alguien que se presentó en la grabación («soy Ana, de ventas»), cuando la reunión termina de procesarse, entonces la app sugiere ese nombre para su hablante, con el momento en que se presentó.
+- **CA7.3** Dada una sugerencia, cuando la acepta o la descarta, entonces se aplica o desaparece; nunca se aplica sola.
+- **CA7.4** Dado un fragmento atribuido al hablante equivocado, cuando le asigna otro hablante, entonces el fragmento cambia de hablante.
+- **CA7.5** Dado un nombre vacío o de más de 60 caracteres, cuando lo guarda, entonces ve el motivo y el nombre anterior se conserva.
 
-## F8 · Tareas con IA
+## F8 · Corregir la transcripción
 
-Como editor, quiero recibir los comentarios del cliente convertidos en una lista de tareas concretas para no interpretar cada mensaje.
+Como usuario, quiero corregir lo que la transcripción entendió mal para que las notas y las búsquedas sean exactas.
 
-- **CA8.1** Dado que el cliente pidió cambios, cuando la IA termina, entonces la pestaña «Cambios» muestra las tareas ordenadas por tiempo, cada una con un título que empieza con un verbo, su tiempo y sus comentarios de origen.
-- **CA8.2** Dados dos o más comentarios que piden lo mismo, entonces la IA los agrupa en una sola tarea que enlaza a todos, anclada al primero.
-- **CA8.3** Dado un comentario que pide varias cosas, entonces la IA genera una tarea por cada cosa, todas enlazadas a ese comentario.
-- **CA8.4** Dado un comentario que no pide un cambio, entonces no genera tarea y aparece como «Sin cambio pedido».
-- **CA8.5** Dada la ronda cerrada, entonces cada comentario termina en al menos una tarea o como «Sin cambio pedido»; ninguno queda sin clasificar.
-- **CA8.6** Dadas tareas reabiertas o sin confirmar de la ronda anterior, entonces siguen en la lista junto a las nuevas, marcadas como arrastradas.
-- **CA8.7** Dada una tarea, cuando se pulsa, entonces el video salta a su cuadro y la lista resalta sus comentarios de origen.
-- **CA8.8** Mientras la IA trabaja, la pestaña muestra que se están generando las tareas; si falla, muestra el error y el editor puede reintentar sin que el cliente repita nada.
+- **CA8.1** Dado un fragmento, cuando edita su texto y guarda, entonces el fragmento muestra el texto corregido y sigue sincronizado con el video.
+- **CA8.2** Dado un fragmento corregido, cuando busca una palabra del texto nuevo, entonces lo encuentra, en la reunión y en la biblioteca.
+- **CA8.3** Dada una corrección, cuando las notas son anteriores a ella, entonces la reunión avisa que las notas pueden estar desactualizadas y ofrece regenerarlas.
+- **CA8.4** Dado un texto vacío, cuando guarda, entonces ve el motivo y el texto anterior se conserva.
 
-## F9 · Verificación con IA
+## F9 · Escenas
 
-Como cliente, quiero ver si cada cambio pedido se hizo en la versión nueva para no revisar todo el video otra vez.
+Como usuario o invitado, quiero ver qué se mostró en pantalla y en qué momento.
 
-- **CA9.1** Dada una versión nueva lista y tareas abiertas, cuando termina el procesamiento, entonces la IA verifica cada tarea y la pestaña «Cambios» muestra su veredicto: «Resuelta», «No resuelta» o «Sin confirmar».
-- **CA9.2** Dada una tarea visual, entonces la verificación muestra lado a lado el cuadro de la versión anterior y el de la nueva en el mismo tiempo, con una explicación de una o dos oraciones.
-- **CA9.3** Dada una tarea sobre lo que se dice en el video, entonces la IA compara la transcripción de ambas versiones alrededor de ese tiempo.
-- **CA9.4** Dada una tarea sobre música, efectos de sonido o algo que ni el cuadro ni la transcripción muestran, entonces el veredicto es «Sin confirmar» y la explicación dice por qué.
-- **CA9.5** Dado que la versión nueva es más corta que el tiempo de la tarea, o que el plano ya no corresponde, entonces el veredicto es «Sin confirmar».
-- **CA9.6** Dado un veredicto, cuando el cliente pulsa «Cerrar» o «Sigue pendiente», entonces la tarea queda cerrada o reabierta, sea cual sea el veredicto de la IA.
-- **CA9.7** Dada una tarea cerrada, cuando el cliente se equivocó, entonces puede reabrirla mientras la ronda siga abierta.
-- **CA9.8** Dado el editor, entonces ve los veredictos y las confirmaciones, pero no puede confirmar.
-- **CA9.9** Mientras la IA verifica, cada tarea muestra que se está verificando; si falla, la tarea queda «Sin verificar» con opción de reintentar, y el cliente puede confirmarla igual.
+- **CA9.1** Dada una grabación con pantalla compartida, cuando termina de procesarse, entonces la reunión muestra una tira con una miniatura por cada cambio de lo que se ve, con su momento.
+- **CA9.2** Dada una escena, cuando la toca, entonces el video salta a ese momento y se ve la descripción de la IA con el texto legible del cuadro.
+- **CA9.3** Dada una búsqueda en la biblioteca, cuando el texto aparece en una escena (en una diapositiva, por ejemplo), entonces el resultado lo muestra como «En pantalla», con su miniatura.
+- **CA9.4** Dada una cámara fija o una pantalla que casi no cambia, cuando termina de procesarse, entonces no se generan escenas repetidas: como máximo una cada 10 segundos.
 
-## F10 · Transcripción
+## F10 · Notas con IA
 
-Como editor o cliente, quiero leer y buscar lo que se dice en el video para ubicar un momento sin reproducirlo entero.
+Como usuario o invitado, quiero leer en dos minutos lo que pasó en una hora de reunión.
 
-- **CA10.1** Dada una versión con transcripción, entonces la pestaña «Transcripción» muestra los fragmentos con su tiempo.
-- **CA10.2** Dado un fragmento, cuando se pulsa, entonces el video salta a ese tiempo.
-- **CA10.3** Mientras el video se reproduce, el fragmento actual se resalta y la lista lo mantiene a la vista.
-- **CA10.4** Dada una búsqueda, entonces se filtran los fragmentos que coinciden sin distinguir mayúsculas ni tildes, con la coincidencia resaltada y el número de resultados.
-- **CA10.5** Dada una búsqueda sin resultados, entonces se dice que no hay coincidencias para ese texto.
-- **CA10.6** Dada una versión sin voz, entonces la pestaña dice que esta versión no tiene voz.
+- **CA10.1** Dada una reunión con voz, cuando termina de procesarse, entonces tiene un resumen, capítulos con título, resumen corto y miniatura, decisiones y tareas con su responsable y fecha si se dijeron.
+- **CA10.2** Dado un capítulo, una decisión o una tarea, cuando lo toca, entonces el video salta al momento que lo respalda.
+- **CA10.3** Dada una reunión donde algo solo se mostró en pantalla (una cifra en una diapositiva), cuando se redactan las notas, entonces las notas pueden usarlo y citan su escena.
+- **CA10.4** Dada una reunión sin decisiones ni tareas, cuando se redactan las notas, entonces esas secciones dicen que no hubo, en vez de inventarlas.
+- **CA10.5** Dadas unas notas, cuando el usuario pide regenerarlas, entonces se reemplazan el resumen, los capítulos y las decisiones, y las tareas que ya marcó como hechas se conservan.
+- **CA10.6** Dada una IA que falla, cuando se redactan las notas, entonces la reunión sigue usable con su transcripción y el usuario ve el error con la opción de reintentar.
 
-## F11 · Asistente
+## F11 · Pendientes y seguimiento
 
-Como editor o cliente, quiero preguntar sobre el proyecto en lenguaje natural para obtener respuestas sin recorrer versiones y comentarios.
+Como usuario, quiero ver todo lo que quedó pendiente en mis reuniones y si alguien lo retomó.
 
-- **CA11.1** Dado el asistente vacío, entonces muestra tres preguntas de ejemplo que se envían con un toque.
-- **CA11.2** Dada una pregunta sobre el proyecto (estado, qué falta para aprobar, qué pidió el cliente sobre algo, qué se dice en un momento), entonces responde en español con datos del proyecto.
-- **CA11.3** La respuesta aparece mientras se genera, no al final.
-- **CA11.4** Dada una respuesta que menciona un momento del video, entonces lo cita como versión y tiempo (`v2 · 01:23`), y al pulsarlo el reproductor cambia a esa versión y salta a ese tiempo.
-- **CA11.5** Dada una pregunta cuya respuesta no está en los datos del proyecto, entonces dice que no tiene esa información y no la inventa.
-- **CA11.6** Dado un pedido de cambiar algo (borrar un comentario, aprobar), entonces explica que solo puede consultar y dice dónde hacerlo.
-- **CA11.7** Dada una pregunta ajena al proyecto, entonces declina en una oración y vuelve al proyecto.
-- **CA11.8** Dado un cliente con link, entonces el asistente solo conoce ese proyecto.
-- **CA11.9** La conversación dura mientras la página está abierta; al recargar empieza vacía.
-- **CA11.10** Si la IA falla, el mensaje muestra el error y permite reenviar la pregunta.
+- **CA11.1** Dadas tareas abiertas en varias reuniones, cuando abre «Pendientes», entonces las ve agrupadas por responsable, con su reunión, su fecha y su momento.
+- **CA11.2** Dada una tarea, cuando la marca como hecha o la vuelve a abrir, entonces cambia en «Pendientes» y en su reunión.
+- **CA11.3** Dada una reunión nueva que menciona una tarea abierta de una anterior, cuando termina de procesarse, entonces la tarea muestra el seguimiento: qué se dijo (avanzada, terminada o bloqueada) con su cita y el link al momento.
+- **CA11.4** Dado un seguimiento que dice «terminada», cuando el usuario lo ve, entonces la tarea sigue abierta hasta que él la marque.
+- **CA11.5** Dados filtros por responsable o por reunión, cuando los elige, entonces la lista se reduce a esas tareas.
+
+## F12 · Preguntar
+
+Como usuario, quiero preguntar en lenguaje natural sobre mis reuniones y recibir respuestas con sus fuentes.
+
+- **CA12.1** Dada una reunión lista, cuando pregunta desde ella, entonces la respuesta llega escribiéndose y cita los momentos como «[Reunión · 12:34]»; al tocar una cita, el video salta a ese momento.
+- **CA12.2** Dada una pregunta desde la biblioteca, cuando la hace, entonces la respuesta puede usar todas sus reuniones y cada cita abre la reunión en su momento.
+- **CA12.3** Dado algo que solo se mostró en pantalla, cuando pregunta por eso, entonces la respuesta lo encuentra y cita la escena.
+- **CA12.4** Dado algo que no está en sus reuniones, cuando pregunta, entonces la respuesta dice que no lo encontró, sin inventar.
+- **CA12.5** Dado un pedido de cambio («marca la tarea como hecha»), cuando lo hace, entonces la respuesta explica que solo puede consultar y dónde hacerlo.
+- **CA12.6** Dado un error de la IA, cuando ocurre, entonces ve el motivo y puede reenviar la pregunta sin reescribirla.
+
+## F13 · Clips
+
+Como usuario, quiero compartir un momento de la reunión como un video corto con subtítulos.
+
+- **CA13.1** Dada la transcripción, cuando selecciona un tramo de texto y pulsa «Crear clip», entonces ve el inicio, el fin y la duración, y puede ajustarlos palabra por palabra.
+- **CA13.2** Dado un tramo de 5 segundos a 3 minutos, cuando confirma, entonces se genera el clip con los subtítulos dentro y la proporción del original, y queda en la pestaña Clips de la reunión.
+- **CA13.3** Dado un tramo de menos de 5 segundos o más de 3 minutos, cuando intenta crearlo, entonces ve el motivo.
+- **CA13.4** Dado un clip listo, cuando lo abre, entonces puede verlo, descargarlo en MP4, copiar su link o borrarlo.
+
+## F14 · Compartir
+
+Como usuario, quiero compartir una reunión o un clip con un link; como invitado, quiero verlo sin crear una cuenta.
+
+- **CA14.1** Dada una reunión, cuando activa su link y lo copia, entonces quien lo abra ve el video, la transcripción y las notas, sin la biblioteca, sin Preguntar y sin poder cambiar nada.
+- **CA14.2** Dado un clip, cuando abre su link, entonces el invitado ve el clip con su título, la reunión de origen y el momento.
+- **CA14.3** Dado un link desactivado o inventado, cuando alguien lo abre, entonces ve «Este link no está disponible», sin datos de ninguna reunión.
+- **CA14.4** Dado un link activo, cuando el usuario lo desactiva y lo vuelve a activar, entonces el link anterior deja de funcionar y se genera uno nuevo.
