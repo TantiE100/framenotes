@@ -3,7 +3,6 @@
 !infra/caddy/Caddyfile
 web/node_modules
 web/dist
-web/.angular
 web/e2e
 web/test-results
 web/playwright-report

@@ -49,40 +49,32 @@ La separación de hablantes usa `github.com/k2-fsa/sherpa-onnx-go`, que enlaza l
 
 ## Trabajar en la web
 
-Con el stack arriba (`make up`), desde `web/`:
+Desde `web/`:
 
 ```sh
 pnpm install
 pnpm start
 ```
 
-`pnpm start` sirve la web con recarga en caliente y reenvía `/api` a `http://localhost:8080`, por lo que usa la API real. Los scripts de `web/`:
+`pnpm start` sirve la web con recarga en caliente y reenvía `/api` a `http://localhost:8080`, así que usa la API real del stack (`make up`). Sin el stack, `pnpm start --mode mock` la sirve contra una API simulada con MSW que cumple el contrato: datos de ejemplo (personas ficticias), procesamiento por etapas y el SSE de Preguntar. En ese modo la URL elige la situación: `?mock=rich|sparse|empty` (datos reales, pocos o ninguno), `?auth=out` (sin sesión), `?delay=3000` (respuestas lentas) y `?fail=/meetings` (rutas que responden 500). Los videos y audios de ejemplo los genera `pnpm fixtures` con `ffmpeg` en `web/e2e/.media/` (fuera de git).
 
 | Script | Qué hace |
 |---|---|
 | `pnpm api:types` | Genera los tipos y los límites del contrato desde `../contract/http.yaml` |
 | `pnpm typecheck` | Tipos de TypeScript en modo estricto, también de las pruebas |
 | `pnpm lint` | Biome: lint y formato |
-| `pnpm test` | Vitest: la lógica pura |
-| `pnpm build` | Compila la web de producción |
+| `pnpm test` | Vitest: la lógica pura y algunos componentes con MSW |
+| `pnpm build` | Compila la web de producción en `dist/` |
 | `pnpm e2e` | Playwright contra el stack levantado (ver abajo) |
+| `pnpm e2e:mock` | Playwright contra la web con la API simulada, sin stack |
+| `pnpm fixtures` | Genera los medios de ejemplo del modo mock |
 
 ### Pruebas en el navegador
 
-`pnpm e2e` recorre el flujo principal completo contra el stack de `make up` con la web servida por Caddy: registro, subida con progreso, procesamiento por etapas, transcripción con hablantes, nombrar a un hablante, notas con capítulos y tareas, una segunda reunión que da seguimiento a una tarea abierta, Pendientes, búsqueda, Preguntar con citas, un clip con subtítulos y los links de invitado, a 375 y 1440 px. Además prueba una grabación vertical, una de solo audio, una sin voz y una dañada, y falla si el navegador registra algún error o advertencia en la consola. Guarda capturas de cada pantalla clave en `web/e2e/screenshots/` (fuera de git). Necesita Google Chrome instalado (los códecs H.264 no vienen en el Chromium de Playwright), `ffmpeg` y estas variables:
+Playwright necesita Google Chrome instalado (los códecs H.264 no vienen en el Chromium de Playwright) y `E2E_URL`.
 
-| Variable | Qué es |
-|---|---|
-| `E2E_URL` | Dirección del stack, por ejemplo `http://localhost:8080` |
-| `E2E_EMAIL` y `E2E_PASSWORD` | Una cuenta creada desde la web o con `POST /api/auth/signup` |
-| `E2E_FIRST` y `E2E_SECOND` | Dos reuniones grabadas con voz y pantalla; en la segunda se menciona el avance de una tarea de la primera |
-
-```sh
-cd web
-E2E_URL=http://localhost:8080 E2E_EMAIL=... E2E_PASSWORD=... E2E_FIRST=... E2E_SECOND=... pnpm e2e
-```
-
-La prueba usa la IA real: describe las escenas, redacta las notas, da seguimiento y responde a Preguntar, así que no se corre en `make check`.
+- `pnpm e2e:mock` levanta la web en modo mock y corre `e2e/flow.spec.ts` (acceso, búsqueda, reproducción con la transcripción sincronizada, corrección de un fragmento, hablantes, clips, Preguntar, Pendientes, subida, grabación con dispositivos falsos, vistas de invitado) y `e2e/screens.spec.ts`, que captura cada pantalla a 375, 1440 y 2560 px con datos reales, pocos y ninguno, más los estados de carga, procesamiento y error, en `web/e2e/screenshots/` (fuera de git). Falla si una página desborda en horizontal.
+- `E2E_URL=http://localhost:8080 pnpm e2e` corre contra el stack de `make up` con la web servida por Caddy: crea una cuenta, sube una grabación y abre la reunión. Usa la IA real, así que no se corre en `make check`.
 
 ## Probar la API sin la web
 
