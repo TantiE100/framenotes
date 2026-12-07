@@ -18,7 +18,8 @@ type Querier interface {
 type transactionKey struct{}
 
 type DB struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	wrapper Wrapper
 }
 
 func Connect(ctx context.Context, url string) (*DB, error) {
@@ -34,10 +35,14 @@ func Connect(ctx context.Context, url string) (*DB, error) {
 }
 
 func (db *DB) Conn(ctx context.Context) Querier {
+	var querier Querier = db.pool
 	if tx, ok := ctx.Value(transactionKey{}).(pgx.Tx); ok {
-		return tx
+		querier = tx
 	}
-	return db.pool
+	if db.wrapper != nil {
+		return db.wrapper(querier)
+	}
+	return querier
 }
 
 func (db *DB) InTx(ctx context.Context, fn func(ctx context.Context) error) error {

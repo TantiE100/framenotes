@@ -15,9 +15,9 @@ const (
 	publicLimit   = 10
 	userLimit     = 600
 	guestLimit    = 600
-	uploadLimit   = 20
-	clipLimit     = 30
-	askLimit      = 10
+	uploadLimit   = 60
+	runLimit      = 30
+	exportLimit   = 30
 	minuteWindow  = time.Minute
 	hourWindow    = time.Hour
 	lockoutLimit  = 5
@@ -30,8 +30,8 @@ type access struct {
 	account httpx.Access
 	guest   httpx.Access
 	upload  httpx.Access
-	clip    httpx.Access
-	ask     httpx.Access
+	run     httpx.Access
+	export  httpx.Access
 	lockout *ratelimit.Limiter
 }
 
@@ -43,17 +43,23 @@ func byAccount(r *http.Request) string {
 	return strconv.FormatInt(session.AccountID(r.Context()), 10)
 }
 
-func newAccess(sessions *session.Manager) access {
-	probe := httpx.Access{httpx.RateLimit(ratelimit.New(probeLimit, minuteWindow), byIP)}
-	public := httpx.Access{httpx.RateLimit(ratelimit.New(publicLimit, minuteWindow), byIP)}
-	guest := httpx.Access{httpx.RateLimit(ratelimit.New(guestLimit, minuteWindow), byIP)}
-	account := httpx.Access{sessions.Authenticate, httpx.RateLimit(ratelimit.New(userLimit, minuteWindow), byAccount)}
+const relaxedFactor = 1000
+
+func newAccess(sessions *session.Manager, relaxed bool) access {
+	factor := 1
+	if relaxed {
+		factor = relaxedFactor
+	}
+	probe := httpx.Access{httpx.RateLimit(ratelimit.New(probeLimit*factor, minuteWindow), byIP)}
+	public := httpx.Access{httpx.RateLimit(ratelimit.New(publicLimit*factor, minuteWindow), byIP)}
+	guest := httpx.Access{httpx.RateLimit(ratelimit.New(guestLimit*factor, minuteWindow), byIP)}
+	account := httpx.Access{sessions.Authenticate, httpx.RateLimit(ratelimit.New(userLimit*factor, minuteWindow), byAccount)}
 	limited := func(limit int, window time.Duration) httpx.Access {
-		return append(append(httpx.Access{}, account...), httpx.RateLimit(ratelimit.New(limit, window), byAccount))
+		return append(append(httpx.Access{}, account...), httpx.RateLimit(ratelimit.New(limit*factor, window), byAccount))
 	}
 	return access{
 		probe: probe, public: public, account: account, guest: guest,
-		upload: limited(uploadLimit, hourWindow), clip: limited(clipLimit, hourWindow), ask: limited(askLimit, minuteWindow),
+		upload: limited(uploadLimit, hourWindow), run: limited(runLimit, hourWindow), export: limited(exportLimit, hourWindow),
 		lockout: ratelimit.NewLockout(lockoutLimit, lockoutWindow),
 	}
 }

@@ -15,12 +15,13 @@ var failureTypes = map[domain.ErrorKind]failure.Type{
 	domain.ErrorKindUnauthorized: failure.TypeUnauthorized,
 	domain.ErrorKindForbidden:    failure.TypeForbidden,
 	domain.ErrorKindUnavailable:  failure.TypeUnavailable,
+	domain.ErrorKindTooLarge:     failure.TypeTooLarge,
 }
 
 func TranslateFailures(err error) error {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		err = domain.ErrMediaTooLarge
+		err = domain.ErrFileTooLarge
 	}
 	var known *domain.Error
 	if !errors.As(err, &known) {

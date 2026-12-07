@@ -15,6 +15,7 @@ const (
 	TypeForbidden
 	TypeTooManyRequests
 	TypeUnavailable
+	TypeTooLarge
 )
 
 const (
@@ -26,6 +27,7 @@ const (
 	CodeTooManyRequests = "rate_limited"
 	CodeUnavailable     = "unavailable"
 	CodeInternal        = "internal_error"
+	CodeTooLarge        = "file_too_large"
 )
 
 var defaultCodes = map[Type]string{
@@ -36,6 +38,7 @@ var defaultCodes = map[Type]string{
 	TypeForbidden:       CodeForbidden,
 	TypeTooManyRequests: CodeTooManyRequests,
 	TypeUnavailable:     CodeUnavailable,
+	TypeTooLarge:        CodeTooLarge,
 }
 
 type Error struct {

@@ -2,157 +2,169 @@ package anthropic
 
 import (
 	"context"
-	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"fmt"
-	"strings"
-	"time"
+	"net/http"
 
 	sdk "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
+	"framenotes/api/internal/domain"
 	"framenotes/api/internal/domain/ports"
 )
 
 const (
-	model          = "claude-opus-5-5"
-	maxRetries     = 2
-	imageMediaType = sdk.BetaBase64ImageSourceMediaTypeImageJPEG
-)
-
-var (
-	_ ports.SceneDescriber = (*Client)(nil)
-	_ ports.NoteWriter     = (*Client)(nil)
-	_ ports.FollowUpFinder = (*Client)(nil)
-	_ ports.Answerer       = (*Client)(nil)
-)
-
-type limits struct {
-	maxTokens int64
-	timeout   time.Duration
-	effort    sdk.BetaOutputConfigEffort
-	streaming bool
-}
-
-var (
-	describeLimits = limits{maxTokens: 8000, timeout: 3 * time.Minute, effort: sdk.BetaOutputConfigEffortMedium}
-	followUpLimits = limits{maxTokens: 8000, timeout: 3 * time.Minute, effort: sdk.BetaOutputConfigEffortMedium}
-	notesLimits    = limits{maxTokens: 32000, timeout: 6 * time.Minute, effort: sdk.BetaOutputConfigEffortMedium, streaming: true}
-	askLimits      = limits{maxTokens: 8000, timeout: 3 * time.Minute, effort: sdk.BetaOutputConfigEffortLow, streaming: true}
+	agentModel      = "claude-opus-5-5"
+	auxiliaryModel  = "claude-sonnet-5-5"
+	agentMaxTokens  = 32000
+	maxRetries      = 2
+	auxiliaryTokens = 4096
 )
 
 type Client struct {
-	api sdk.Client
+	sdk sdk.Client
 }
 
 func NewClient(apiKey string, options ...option.RequestOption) *Client {
-	all := append([]option.RequestOption{option.WithAPIKey(apiKey), option.WithMaxRetries(maxRetries)}, options...)
-	return &Client{api: sdk.NewClient(all...)}
+	base := []option.RequestOption{option.WithAPIKey(apiKey), option.WithMaxRetries(maxRetries)}
+	return &Client{sdk: sdk.NewClient(append(base, options...)...)}
 }
 
-func (c *Client) params(setting limits, system []sdk.BetaTextBlockParam, messages []sdk.BetaMessageParam) sdk.BetaMessageNewParams {
+func (c *Client) Name() string {
+	return agentModel
+}
+
+func toolParam(spec ports.ToolSpec) sdk.BetaToolUnionParam {
+	properties, _ := spec.Schema["properties"]
+	required, _ := spec.Schema["required"].([]string)
+	tool := sdk.BetaToolParam{
+		Name:        spec.Name,
+		Description: sdk.String(spec.Description),
+		InputSchema: sdk.BetaToolInputSchemaParam{Properties: properties, Required: required, ExtraFields: map[string]any{"additionalProperties": false}},
+	}
+	if spec.Strict {
+		tool.Strict = sdk.Bool(true)
+	}
+	return sdk.BetaToolUnionParam{OfTool: &tool}
+}
+
+func systemBlocks(blocks []ports.SystemBlock) []sdk.BetaTextBlockParam {
+	items := make([]sdk.BetaTextBlockParam, len(blocks))
+	for index, block := range blocks {
+		items[index] = sdk.BetaTextBlockParam{Text: block.Text}
+		if block.Cache {
+			items[index].CacheControl = sdk.NewBetaCacheControlEphemeralParam()
+		}
+	}
+	return items
+}
+
+func messageParam(message ports.AgentMessage) sdk.BetaMessageParam {
+	if provider, ok := message.Provider.(sdk.BetaMessageParam); ok {
+		return provider
+	}
+	blocks := make([]sdk.BetaContentBlockParamUnion, 0, len(message.Blocks))
+	for _, block := range message.Blocks {
+		switch block.Kind {
+		case ports.BlockToolResult:
+			blocks = append(blocks, sdk.NewBetaToolResultBlock(block.ToolID, block.Text, block.IsError))
+		default:
+			blocks = append(blocks, sdk.NewBetaTextBlock(block.Text))
+		}
+	}
+	if message.Role == "assistant" {
+		return sdk.BetaMessageParam{OfAssistant: &sdk.BetaAssistantMessageParam{Content: blocks}}
+	}
+	return sdk.NewBetaUserMessage(blocks...)
+}
+
+func (c *Client) params(request ports.AgentRequest) sdk.BetaMessageNewParams {
+	tools := make([]sdk.BetaToolUnionParam, len(request.Tools))
+	for index, spec := range request.Tools {
+		tools[index] = toolParam(spec)
+	}
+	messages := make([]sdk.BetaMessageParam, len(request.Messages))
+	for index, message := range request.Messages {
+		messages[index] = messageParam(message)
+	}
 	return sdk.BetaMessageNewParams{
-		Model:        model,
-		MaxTokens:    setting.maxTokens,
+		Model:        sdk.Model(agentModel),
+		MaxTokens:    agentMaxTokens,
 		Betas:        []sdk.AnthropicBeta{sdk.AnthropicBetaServerSideFallback2026_07_01},
 		Fallbacks:    sdk.BetaFallbacksParamOfDefault(),
 		Thinking:     sdk.BetaThinkingConfigParamUnion{OfAdaptive: &sdk.BetaThinkingConfigAdaptiveParam{}},
-		OutputConfig: sdk.BetaOutputConfigParam{Effort: setting.effort},
-		System:       system,
+		OutputConfig: sdk.BetaOutputConfigParam{Effort: sdk.BetaOutputConfigEffortLow},
+		System:       systemBlocks(request.System),
+		Tools:        tools,
 		Messages:     messages,
 	}
 }
 
-func (c *Client) structured(ctx context.Context, setting limits, system string, content []sdk.BetaContentBlockParamUnion, schema map[string]any) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, setting.timeout)
-	defer cancel()
-	params := c.params(setting, []sdk.BetaTextBlockParam{{Text: system}}, []sdk.BetaMessageParam{sdk.NewBetaUserMessage(content...)})
-	params.OutputConfig.Format = sdk.BetaJSONOutputFormatParam{Schema: schema}
-
-	var message *sdk.BetaMessage
-	if setting.streaming {
-		accumulated, err := c.accumulate(ctx, params, nil)
-		if err != nil {
-			return "", err
-		}
-		message = accumulated
-	} else {
-		response, err := c.api.Beta.Messages.New(ctx, params)
-		if err != nil {
-			return "", unavailable(ctx, err)
-		}
-		message = response
+func usageOf(message *sdk.BetaMessage) domain.Usage {
+	return domain.Usage{
+		Input: message.Usage.InputTokens, Output: message.Usage.OutputTokens,
+		CacheWrite: message.Usage.CacheCreationInputTokens, CacheRead: message.Usage.CacheReadInputTokens,
 	}
-	if err := checkStop(message.StopReason, message.StopDetails); err != nil {
-		return "", err
-	}
-	return messageText(message)
 }
 
-func (c *Client) accumulate(ctx context.Context, params sdk.BetaMessageNewParams, onText func(string) error) (*sdk.BetaMessage, error) {
-	stream := c.api.Beta.Messages.NewStreaming(ctx, params)
-	defer stream.Close()
-	message := &sdk.BetaMessage{}
-	for stream.Next() {
-		event := stream.Current()
-		if err := message.Accumulate(event); err != nil {
-			return nil, fmt.Errorf("%w: %v", ports.ErrAIInvalid, err)
-		}
-		if onText == nil || event.Type != "content_block_delta" {
-			continue
-		}
-		delta := event.AsContentBlockDelta().Delta
-		if delta.Type == "text_delta" && delta.Text != "" {
-			if err := onText(delta.Text); err != nil {
-				return nil, err
-			}
-		}
+func classify(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	if err := stream.Err(); err != nil {
-		return nil, unavailable(ctx, err)
-	}
-	return message, nil
-}
-
-func unavailable(ctx context.Context, err error) error {
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return ctxErr
+	var api *sdk.Error
+	if errors.As(err, &api) {
+		switch {
+		case api.StatusCode == http.StatusBadRequest || api.StatusCode == http.StatusRequestEntityTooLarge:
+			return fmt.Errorf("%w: %v", ports.ErrAIInvalid, err)
+		case api.StatusCode >= 500 || api.StatusCode == http.StatusTooManyRequests || api.StatusCode == 529:
+			return fmt.Errorf("%w: %v", ports.ErrAIUnavailable, err)
+		}
 	}
 	return fmt.Errorf("%w: %v", ports.ErrAIUnavailable, err)
 }
 
-func checkStop(reason sdk.BetaStopReason, details sdk.BetaRefusalStopDetails) error {
-	switch reason {
-	case sdk.BetaStopReasonEndTurn, sdk.BetaStopReasonStopSequence:
-		return nil
-	case sdk.BetaStopReasonRefusal:
-		return fmt.Errorf("%w: category %q", ports.ErrAIRefused, details.Category)
-	case sdk.BetaStopReasonMaxTokens:
-		return fmt.Errorf("%w: output limit reached", ports.ErrAIInvalid)
-	default:
-		return fmt.Errorf("%w: unexpected stop reason %q", ports.ErrAIInvalid, reason)
-	}
-}
-
-func messageText(message *sdk.BetaMessage) (string, error) {
-	var text strings.Builder
-	for _, block := range message.Content {
-		if part, ok := block.AsAny().(sdk.BetaTextBlock); ok {
-			text.WriteString(part.Text)
+func (c *Client) Turn(ctx context.Context, request ports.AgentRequest, handler ports.TurnHandler) (ports.TurnResult, error) {
+	stream := c.sdk.Beta.Messages.NewStreaming(ctx, c.params(request))
+	defer stream.Close()
+	message := &sdk.BetaMessage{}
+	var results []ports.Block
+	for stream.Next() {
+		event := stream.Current()
+		if err := message.Accumulate(event); err != nil {
+			return ports.TurnResult{}, fmt.Errorf("%w: %v", ports.ErrAIInvalid, err)
+		}
+		switch event.Type {
+		case "content_block_delta":
+			if delta := event.AsContentBlockDelta().Delta; delta.Type == "text_delta" {
+				if err := handler.Text(delta.Text); err != nil {
+					return ports.TurnResult{}, err
+				}
+			}
+		case "content_block_stop":
+			block := message.Content[event.Index]
+			if block.Type != "tool_use" {
+				continue
+			}
+			result := handler.Tool(ctx, ports.ToolCall{ID: block.ID, Name: block.Name, Input: json.RawMessage(block.Input)})
+			results = append(results, ports.Block{Kind: ports.BlockToolResult, ToolID: block.ID, Text: result.Output, IsError: result.IsError})
 		}
 	}
-	if strings.TrimSpace(text.String()) == "" {
-		return "", fmt.Errorf("%w: no text content", ports.ErrAIInvalid)
+	if err := stream.Err(); err != nil {
+		return ports.TurnResult{Usage: usageOf(message)}, classify(ctx, err)
 	}
-	return text.String(), nil
+	turn := ports.TurnResult{Message: ports.AgentMessage{Role: "assistant", Provider: message.ToParam()}, Results: results, Usage: usageOf(message)}
+	switch message.StopReason {
+	case sdk.BetaStopReasonToolUse:
+		turn.Stop = ports.StopToolUse
+	case sdk.BetaStopReasonRefusal:
+		return turn, ports.ErrAIRefused
+	case sdk.BetaStopReasonMaxTokens:
+		return turn, fmt.Errorf("%w: the answer was cut off", ports.ErrAIInvalid)
+	default:
+		turn.Stop = ports.StopEnd
+	}
+	return turn, nil
 }
 
-func textBlock(text string) sdk.BetaContentBlockParamUnion {
-	return sdk.NewBetaTextBlock(text)
-}
-
-func imageBlock(image []byte) sdk.BetaContentBlockParamUnion {
-	return sdk.NewBetaImageBlock(sdk.BetaBase64ImageSourceParam{
-		Data:      base64.StdEncoding.EncodeToString(image),
-		MediaType: imageMediaType,
-	})
-}
+var _ ports.AgentModel = (*Client)(nil)

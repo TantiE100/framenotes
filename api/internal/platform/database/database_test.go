@@ -33,9 +33,9 @@ func TestMigrateCreatesTheSchemaWithoutAccounts(t *testing.T) {
 
 	var tables int
 	db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'
-		AND table_name IN ('account', 'session', 'meeting', 'speaker', 'transcript_segment', 'speaker_suggestion', 'scene', 'chapter', 'decision', 'task', 'follow_up', 'clip')`).Scan(&tables)
-	if tables != 12 {
-		t.Fatalf("expected 12 tables, got %d", tables)
+		AND table_name IN ('account', 'session', 'upload', 'template', 'presentation', 'asset', 'slide', 'source', 'source_chunk', 'dataset', 'data_row', 'agent_run', 'revision', 'revision_change', 'agent_step', 'preference', 'preference_offer', 'export')`).Scan(&tables)
+	if tables != 18 {
+		t.Fatalf("expected 18 tables, got %d", tables)
 	}
 
 	var accounts int

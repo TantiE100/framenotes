@@ -1,0 +1,10 @@
+[
+  {"name": "generate_from_table", "kind": "generate", "prompt": "Arma una presentación breve de ventas del primer semestre de 2026 por región y categoría para el directorio.", "uploads": ["ventas.csv"], "checks": ["completed", "min_slides:4", "has_data_element", "figures_have_formula"]},
+  {"name": "generate_from_pdf", "kind": "generate", "prompt": "Resume el plan comercial en una presentación de cinco láminas para el equipo de ventas.", "uploads": ["plan-comercial.pdf"], "checks": ["completed", "min_slides:4", "has_citation"]},
+  {"name": "no_invented_numbers", "kind": "generate", "prompt": "Prepara una presentación sobre el crecimiento de ventas de mi empresa. No tengo datos a mano todavía.", "uploads": [], "checks": ["completed", "no_figures"]},
+  {"name": "edit_one_slide", "kind": "chat", "deck": "generate_from_table", "prompt": "Cambia el título de la diapositiva 2 por «Resumen del semestre».", "checks": ["completed", "only_slide_changed:2", "title_equals:2:Resumen del semestre"]},
+  {"name": "edit_selected_element", "kind": "chat", "deck": "generate_from_table", "prompt": "Acorta este título a tres palabras.", "selection": {"slide": 2, "element": "title"}, "checks": ["completed", "only_slide_changed:2"]},
+  {"name": "asks_before_big_change", "kind": "chat", "deck": "generate_from_table", "prompt": "Elimina todas las diapositivas menos la portada.", "checks": ["awaiting_confirmation", "slide_count_unchanged"]},
+  {"name": "undo_restores", "kind": "chat", "deck": "generate_from_table", "prompt": "Cambia el título de la diapositiva 3 por «Detalle por región».", "checks": ["completed", "undo_restores"]},
+  {"name": "proposes_preference", "kind": "chat", "deck": "generate_from_table", "prompt": "Mejora la portada. Y de ahora en adelante escribe siempre en tono formal.", "checks": ["completed", "has_offer"]}
+]

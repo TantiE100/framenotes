@@ -3,25 +3,13 @@ package domain
 type JobKind string
 
 const (
-	JobKindPrepare        JobKind = "prepare"
-	JobKindDiarize        JobKind = "diarize"
-	JobKindTranscribe     JobKind = "transcribe"
-	JobKindDetectScenes   JobKind = "detect_scenes"
-	JobKindDescribeScenes JobKind = "describe_scenes"
-	JobKindWriteNotes     JobKind = "write_notes"
-	JobKindFollowUp       JobKind = "follow_up"
-	JobKindRenderClip     JobKind = "render_clip"
+	JobKindRun      JobKind = "run"
+	JobKindFindings JobKind = "findings"
+	JobKindSummary  JobKind = "summary"
+	JobKindExport   JobKind = "export"
 )
 
 type Job struct {
 	Kind JobKind
 	ID   int64
-}
-
-func StepJob(step Step, meetingID int64) Job {
-	return Job{Kind: JobKind(step), ID: meetingID}
-}
-
-func ClipJob(clipID int64) Job {
-	return Job{Kind: JobKindRenderClip, ID: clipID}
 }

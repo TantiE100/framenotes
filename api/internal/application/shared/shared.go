@@ -3,45 +3,43 @@ package shared
 import (
 	"context"
 
+	"framenotes/api/internal/application/asset"
 	"framenotes/api/internal/domain"
 	"framenotes/api/internal/domain/ports"
 )
 
 type Service struct {
-	meetings ports.MeetingRepository
-	clips    ports.ClipRepository
+	Presentations ports.PresentationRepository
+	Slides        ports.SlideRepository
+	Assets        *asset.Service
 }
 
-func NewService(meetings ports.MeetingRepository, clips ports.ClipRepository) *Service {
-	return &Service{meetings: meetings, clips: clips}
+type View struct {
+	Presentation domain.Presentation
+	Slides       []domain.Slide
 }
 
-type Clip struct {
-	Clip    domain.Clip
-	Meeting domain.Meeting
-}
-
-func (s *Service) Meeting(ctx context.Context, token string) (domain.Meeting, error) {
-	if token == "" {
-		return domain.Meeting{}, domain.ErrShareInvalid
-	}
-	return s.meetings.FindByShareToken(ctx, token)
-}
-
-func (s *Service) Clip(ctx context.Context, token string) (Clip, error) {
-	if token == "" {
-		return Clip{}, domain.ErrShareInvalid
-	}
-	clip, err := s.clips.FindByShareToken(ctx, token)
+func (s *Service) Get(ctx context.Context, token string) (View, error) {
+	presentation, err := s.Presentations.FindByShareToken(ctx, token)
 	if err != nil {
-		return Clip{}, err
+		return View{}, domain.ErrShareInvalid
 	}
-	if err := clip.EnsureReady(); err != nil {
-		return Clip{}, domain.ErrShareInvalid
-	}
-	meeting, err := s.meetings.Get(ctx, clip.MeetingID)
+	slides, err := s.Slides.List(ctx, presentation.ID)
 	if err != nil {
-		return Clip{}, domain.ErrShareInvalid
+		return View{}, err
 	}
-	return Clip{Clip: clip, Meeting: meeting}, nil
+	return View{Presentation: presentation, Slides: slides}, nil
+}
+
+func (s *Service) Image(ctx context.Context, token string, id int64) (asset.File, error) {
+	view, err := s.Get(ctx, token)
+	if err != nil {
+		return asset.File{}, err
+	}
+	for _, allowed := range domain.ImageAssetIDs(view.Slides, view.Presentation.Theme) {
+		if allowed == id {
+			return s.Assets.Open(ctx, view.Presentation.ID, id)
+		}
+	}
+	return asset.File{}, domain.ErrAssetNotFound
 }

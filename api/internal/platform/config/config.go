@@ -11,13 +11,11 @@ import (
 const databaseStatementTimeMs = 5000
 
 type Config struct {
-	Port              int
-	DatabaseURL       string
-	AnthropicAPIKey   string
-	MediaDir          string
-	WhisperModel      string
-	SegmentationModel string
-	EmbeddingModel    string
+	Port            int
+	DatabaseURL     string
+	AnthropicAPIKey string
+	FilesDir        string
+	RenderURL       string
 }
 
 var databaseKeys = []string{"POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"}
@@ -55,25 +53,29 @@ func LoadPort() (int, error) {
 }
 
 func Load() (Config, error) {
-	values, err := read(append([]string{"PORT", "ANTHROPIC_API_KEY", "MEDIA_DIR", "WHISPER_MODEL", "DIARIZATION_SEGMENTATION_MODEL", "DIARIZATION_EMBEDDING_MODEL"}, databaseKeys...)...)
+	values, err := read(append([]string{"PORT", "ANTHROPIC_API_KEY", "FILES_DIR", "RENDER_URL"}, databaseKeys...)...)
 	if err != nil {
 		return Config{}, err
 	}
-
 	port, err := parsePort("PORT", values["PORT"])
 	if err != nil {
 		return Config{}, err
 	}
-
 	return Config{
-		Port:              port,
-		DatabaseURL:       databaseURL(values["POSTGRES_HOST"], values["POSTGRES_USER"], values["POSTGRES_PASSWORD"], values["POSTGRES_DB"]),
-		AnthropicAPIKey:   values["ANTHROPIC_API_KEY"],
-		MediaDir:          values["MEDIA_DIR"],
-		WhisperModel:      values["WHISPER_MODEL"],
-		SegmentationModel: values["DIARIZATION_SEGMENTATION_MODEL"],
-		EmbeddingModel:    values["DIARIZATION_EMBEDDING_MODEL"],
+		Port:            port,
+		DatabaseURL:     databaseURL(values["POSTGRES_HOST"], values["POSTGRES_USER"], values["POSTGRES_PASSWORD"], values["POSTGRES_DB"]),
+		AnthropicAPIKey: values["ANTHROPIC_API_KEY"],
+		FilesDir:        values["FILES_DIR"],
+		RenderURL:       values["RENDER_URL"],
 	}, nil
+}
+
+func LoadDemoPassword() (string, error) {
+	values, err := read("DEMO_PASSWORD")
+	if err != nil {
+		return "", err
+	}
+	return values["DEMO_PASSWORD"], nil
 }
 
 func parsePort(name, value string) (int, error) {

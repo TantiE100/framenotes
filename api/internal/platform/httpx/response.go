@@ -21,6 +21,7 @@ var failureStatus = map[failure.Type]int{
 	failure.TypeForbidden:       http.StatusForbidden,
 	failure.TypeTooManyRequests: http.StatusTooManyRequests,
 	failure.TypeUnavailable:     http.StatusServiceUnavailable,
+	failure.TypeTooLarge:        http.StatusRequestEntityTooLarge,
 }
 
 type ErrorBody struct {

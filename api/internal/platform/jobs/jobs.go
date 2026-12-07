@@ -11,14 +11,18 @@ import (
 	"framenotes/api/internal/platform/trace"
 )
 
-const AIConcurrency = 4
+const (
+	AgentConcurrency  = 4
+	IngestConcurrency = 2
+	ExportConcurrency = 2
+)
 
 type Lane string
 
 const (
-	LaneMedia Lane = "media"
-	LaneAI    Lane = "ai"
-	LaneClips Lane = "clips"
+	LaneAgent   Lane = "agent"
+	LaneIngest  Lane = "ingest"
+	LaneExports Lane = "exports"
 )
 
 type Handler func(ctx context.Context, id int64) error
@@ -50,9 +54,9 @@ func New() *Queue {
 	return &Queue{
 		bindings: map[domain.JobKind]binding{},
 		lanes: map[Lane]*lane{
-			LaneMedia: newLane(1),
-			LaneAI:    newLane(AIConcurrency),
-			LaneClips: newLane(1),
+			LaneAgent:   newLane(AgentConcurrency),
+			LaneIngest:  newLane(IngestConcurrency),
+			LaneExports: newLane(ExportConcurrency),
 		},
 	}
 }

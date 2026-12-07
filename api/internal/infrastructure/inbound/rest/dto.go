@@ -1,532 +1,460 @@
 package rest
 
 import (
+	"slices"
 	"time"
 
-	"framenotes/api/internal/application/meeting"
-	"framenotes/api/internal/application/search"
-	"framenotes/api/internal/application/transcript"
+	"framenotes/api/internal/application/dataset"
+	"framenotes/api/internal/application/presentation"
+	"framenotes/api/internal/application/source"
 	"framenotes/api/internal/domain"
+	"framenotes/api/internal/infrastructure/wire"
 )
 
-const (
-	dateLayout        = "2006-01-02"
-	audioClipWidth    = 1280
-	audioClipHeight   = 720
-	waveformPeakLimit = 1000
-)
-
-type accountBody struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+func stamp(t time.Time) string {
+	return t.UTC().Format(time.RFC3339)
 }
 
-func accountOf(account domain.Account) accountBody {
-	return accountBody{ID: account.ID, Name: account.Name, Email: account.Email}
-}
-
-type limitsBody struct {
-	Recording recordingLimits `json:"recording"`
-	Clip      clipLimits      `json:"clip"`
-}
-
-type recordingLimits struct {
-	MaxBytes      int64    `json:"max_bytes"`
-	MaxDurationMs int64    `json:"max_duration_ms"`
-	Extensions    []string `json:"extensions"`
-	MediaTypes    []string `json:"media_types"`
-}
-
-type clipLimits struct {
-	MinDurationMs int64 `json:"min_duration_ms"`
-	MaxDurationMs int64 `json:"max_duration_ms"`
-}
-
-func limitsOf(limits meeting.Limits) limitsBody {
-	return limitsBody{
-		Recording: recordingLimits{MaxBytes: limits.RecordingMaxBytes, MaxDurationMs: limits.RecordingMaxDurationMs, Extensions: limits.Extensions, MediaTypes: limits.MediaTypes},
-		Clip:      clipLimits{MinDurationMs: limits.ClipMinDurationMs, MaxDurationMs: limits.ClipMaxDurationMs},
-	}
-}
-
-type speakerChip struct {
-	ID     int64  `json:"id"`
-	Number int    `json:"number"`
-	Label  string `json:"label"`
-}
-
-func chipsOf(speakers []domain.Speaker) []speakerChip {
-	chips := make([]speakerChip, 0, len(speakers))
-	for _, speaker := range speakers {
-		chips = append(chips, speakerChip{ID: speaker.ID, Number: speaker.Number, Label: speaker.Label()})
-	}
-	return chips
-}
-
-type meetingRef struct {
-	ID         int64     `json:"id"`
-	Title      string    `json:"title"`
-	RecordedAt time.Time `json:"recorded_at"`
-}
-
-func refOf(ref domain.MeetingRef) meetingRef {
-	return meetingRef{ID: ref.ID, Title: ref.Title, RecordedAt: ref.RecordedAt.UTC()}
-}
-
-func stageOf(current domain.Meeting) *string {
-	if current.Status == domain.MeetingStatusReady {
+func stampOf(t *time.Time) *string {
+	if t == nil {
 		return nil
 	}
-	stage := string(current.Step.Stage())
-	return &stage
-}
-
-type summaryBody struct {
-	ID         int64         `json:"id"`
-	Title      string        `json:"title"`
-	RecordedAt time.Time     `json:"recorded_at"`
-	DurationMs int64         `json:"duration_ms"`
-	HasVideo   bool          `json:"has_video"`
-	Status     string        `json:"status"`
-	Stage      *string       `json:"stage"`
-	Speakers   []speakerChip `json:"speakers"`
-}
-
-func summaryOf(view meeting.View) summaryBody {
-	current := view.Meeting
-	return summaryBody{
-		ID: current.ID, Title: current.Title, RecordedAt: current.RecordedAt.UTC(), DurationMs: current.DurationMs, HasVideo: current.HasVideo,
-		Status: string(current.Status), Stage: stageOf(current), Speakers: chipsOf(view.Speakers),
-	}
-}
-
-type stageBody struct {
-	Name  string `json:"name"`
-	State string `json:"state"`
-}
-
-type failureBody struct {
-	Stage   string `json:"stage"`
-	Message string `json:"message"`
-}
-
-type canBody struct {
-	Retry           bool `json:"retry"`
-	RegenerateNotes bool `json:"regenerate_notes"`
-	EditTranscript  bool `json:"edit_transcript"`
-	CreateClip      bool `json:"create_clip"`
-}
-
-type meetingBody struct {
-	ID                 int64         `json:"id"`
-	Title              string        `json:"title"`
-	RecordedAt         time.Time     `json:"recorded_at"`
-	CreatedAt          time.Time     `json:"created_at"`
-	Source             string        `json:"source"`
-	DurationMs         int64         `json:"duration_ms"`
-	HasVideo           bool          `json:"has_video"`
-	Width              *int          `json:"width"`
-	Height             *int          `json:"height"`
-	HasSpeech          *bool         `json:"has_speech"`
-	Status             string        `json:"status"`
-	Stage              *string       `json:"stage"`
-	Stages             []stageBody   `json:"stages"`
-	Failure            *failureBody  `json:"failure"`
-	Waveform           []float64     `json:"waveform"`
-	Speakers           []speakerChip `json:"speakers"`
-	NotesStale         bool          `json:"notes_stale"`
-	SuggestedQuestions []string      `json:"suggested_questions"`
-	ShareToken         *string       `json:"share_token"`
-	Can                canBody       `json:"can"`
-}
-
-func dimension(current domain.Meeting, value int) *int {
-	if !current.HasVideo || value <= 0 {
-		return nil
-	}
+	value := stamp(*t)
 	return &value
 }
 
-func waveformOf(current domain.Meeting) []float64 {
-	if current.Waveform == nil {
-		return []float64{}
+func ids(items []int64) []int64 {
+	if items == nil {
+		return []int64{}
 	}
-	return current.Waveform[:min(len(current.Waveform), waveformPeakLimit)]
+	return items
 }
 
-func tokenOf(token string) *string {
-	if token == "" {
+type accountDTO struct {
+	ID                 int64  `json:"id"`
+	Name               string `json:"name"`
+	Email              string `json:"email"`
+	FavoriteTemplateID *int64 `json:"favorite_template_id"`
+}
+
+func accountOf(a domain.Account) accountDTO {
+	return accountDTO{ID: a.ID, Name: a.Name, Email: a.Email, FavoriteTemplateID: a.FavoriteTemplateID}
+}
+
+type templateRef struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func templateRefOf(id *int64, name *string) *templateRef {
+	if id == nil || name == nil {
 		return nil
 	}
-	return &token
+	return &templateRef{ID: *id, Name: *name}
 }
 
-func meetingOf(view meeting.View) meetingBody {
-	current := view.Meeting
-	body := meetingBody{
-		ID: current.ID, Title: current.Title, RecordedAt: current.RecordedAt.UTC(), CreatedAt: current.CreatedAt.UTC(), Source: string(current.Source),
-		DurationMs: current.DurationMs, HasVideo: current.HasVideo, Width: dimension(current, current.Width), Height: dimension(current, current.Height),
-		HasSpeech: current.HasSpeech, Status: string(current.Status), Stage: stageOf(current), Waveform: waveformOf(current),
-		Speakers: chipsOf(view.Speakers), NotesStale: current.NotesStale(), SuggestedQuestions: current.SuggestedQuestions, ShareToken: tokenOf(current.ShareToken),
+type canDTO struct {
+	Edit     bool `json:"edit"`
+	Undo     bool `json:"undo"`
+	Redo     bool `json:"redo"`
+	StartRun bool `json:"start_run"`
+	Export   bool `json:"export"`
+}
+
+func canOf(c domain.Can) canDTO {
+	return canDTO{Edit: c.Edit, Undo: c.Undo, Redo: c.Redo, StartRun: c.StartRun, Export: c.Export}
+}
+
+type shareDTO struct {
+	Enabled bool    `json:"enabled"`
+	Token   *string `json:"token"`
+}
+
+type presentationDTO struct {
+	ID        int64        `json:"id"`
+	Title     string       `json:"title"`
+	Template  *templateRef `json:"template"`
+	Theme     wire.Theme   `json:"theme"`
+	Revision  int64        `json:"revision"`
+	Slides    []wire.Slide `json:"slides"`
+	Can       canDTO       `json:"can"`
+	UndoLabel *string      `json:"undo_label"`
+	RedoLabel *string      `json:"redo_label"`
+	ActiveRun *runDTO      `json:"active_run"`
+	Share     shareDTO     `json:"share"`
+	CreatedAt string       `json:"created_at"`
+	UpdatedAt string       `json:"updated_at"`
+}
+
+func slidesOf(slides []domain.Slide) []wire.Slide {
+	items := make([]wire.Slide, len(slides))
+	for index, slide := range slides {
+		items[index] = wire.SlideFrom(slide)
 	}
-	if body.SuggestedQuestions == nil {
-		body.SuggestedQuestions = []string{}
+	return items
+}
+
+func presentationOf(v presentation.View) presentationDTO {
+	p := v.Presentation
+	dto := presentationDTO{
+		ID: p.ID, Title: p.Title, Template: templateRefOf(p.TemplateID, p.TemplateName), Theme: wire.ThemeFrom(p.Theme), Revision: p.Revision,
+		Slides: slidesOf(v.Slides), Can: canOf(v.Can), UndoLabel: v.UndoLabel, RedoLabel: v.RedoLabel,
+		Share: shareDTO{Enabled: p.ShareToken != nil, Token: p.ShareToken}, CreatedAt: stamp(p.CreatedAt), UpdatedAt: stamp(p.UpdatedAt),
 	}
-	for _, progress := range current.Stages() {
-		body.Stages = append(body.Stages, stageBody{Name: string(progress.Name), State: string(progress.State)})
+	if v.ActiveRun != nil {
+		run := runOf(*v.ActiveRun)
+		dto.ActiveRun = &run
 	}
-	if current.Status == domain.MeetingStatusFailed {
-		body.Failure = &failureBody{Stage: string(current.FailedStage()), Message: current.Failure}
+	return dto
+}
+
+type summaryDTO struct {
+	ID         int64        `json:"id"`
+	Title      string       `json:"title"`
+	Template   *templateRef `json:"template"`
+	Theme      wire.Theme   `json:"theme"`
+	Cover      wire.Slide   `json:"cover"`
+	SlideCount int          `json:"slide_count"`
+	Generating bool         `json:"generating"`
+	CreatedAt  string       `json:"created_at"`
+	UpdatedAt  string       `json:"updated_at"`
+}
+
+func summaryOf(s presentation.Summary) summaryDTO {
+	p := s.Presentation
+	return summaryDTO{ID: p.ID, Title: p.Title, Template: templateRefOf(p.TemplateID, p.TemplateName), Theme: wire.ThemeFrom(p.Theme), Cover: wire.SlideFrom(s.Cover), SlideCount: s.SlideCount, Generating: s.Generating, CreatedAt: stamp(p.CreatedAt), UpdatedAt: stamp(p.UpdatedAt)}
+}
+
+type stepDTO struct {
+	ID       int64   `json:"id"`
+	Position int     `json:"position"`
+	Tool     string  `json:"tool"`
+	Summary  string  `json:"summary"`
+	Status   string  `json:"status"`
+	SlideIDs []int64 `json:"slide_ids"`
+	Error    *string `json:"error"`
+}
+
+func stepOf(s domain.Step) stepDTO {
+	return stepDTO{ID: s.ID, Position: s.Position, Tool: string(s.Tool), Summary: s.Summary, Status: string(s.Status), SlideIDs: ids(s.SlideIDs), Error: s.Error}
+}
+
+type offerDTO struct {
+	ID       int64  `json:"id"`
+	Category string `json:"category"`
+	Text     string `json:"text"`
+	Status   string `json:"status"`
+}
+
+func offerOf(o domain.Offer) offerDTO {
+	return offerDTO{ID: o.ID, Category: string(o.Category), Text: o.Text, Status: string(o.Status)}
+}
+
+type runDTO struct {
+	ID                 int64                    `json:"id"`
+	Kind               string                   `json:"kind"`
+	Status             string                   `json:"status"`
+	Text               string                   `json:"text"`
+	Steps              []stepDTO                `json:"steps"`
+	Outline            *outlineDTO              `json:"outline"`
+	SlideIDs           []int64                  `json:"slide_ids"`
+	AppliedPreferences []wire.AppliedPreference `json:"applied_preferences"`
+	Offer              *offerDTO                `json:"offer"`
+	Confirmation       *wire.Confirmation       `json:"confirmation"`
+	Suggestions        []string                 `json:"suggestions"`
+	Failure            *wire.Failure            `json:"failure"`
+	RevisionID         *int64                   `json:"revision_id"`
+	CanUndo            bool                     `json:"can_undo"`
+	CreatedAt          string                   `json:"created_at"`
+	FinishedAt         *string                  `json:"finished_at"`
+}
+
+func runOf(r domain.Run) runDTO {
+	dto := runDTO{
+		ID: r.ID, Kind: string(r.Kind), Status: string(r.Status), Text: r.Text, Steps: []stepDTO{}, SlideIDs: ids(r.SlideIDs),
+		AppliedPreferences: []wire.AppliedPreference{}, Suggestions: r.Suggestions, RevisionID: r.RevisionID, CanUndo: r.CanUndo,
+		CreatedAt: stamp(r.StartedAt), FinishedAt: stampOf(r.FinishedAt),
 	}
-	can := current.Can()
-	body.Can = canBody{Retry: can.Retry, RegenerateNotes: can.RegenerateNotes, EditTranscript: can.EditTranscript, CreateClip: can.CreateClip}
-	return body
-}
-
-type sharedMeetingBody struct {
-	Title      string        `json:"title"`
-	RecordedAt time.Time     `json:"recorded_at"`
-	DurationMs int64         `json:"duration_ms"`
-	HasVideo   bool          `json:"has_video"`
-	Width      *int          `json:"width"`
-	Height     *int          `json:"height"`
-	HasSpeech  bool          `json:"has_speech"`
-	Waveform   []float64     `json:"waveform"`
-	Speakers   []speakerChip `json:"speakers"`
-}
-
-func sharedMeetingOf(current domain.Meeting, speakers []domain.Speaker) sharedMeetingBody {
-	return sharedMeetingBody{
-		Title: current.Title, RecordedAt: current.RecordedAt.UTC(), DurationMs: current.DurationMs, HasVideo: current.HasVideo,
-		Width: dimension(current, current.Width), Height: dimension(current, current.Height), HasSpeech: current.SpeechDetected(),
-		Waveform: waveformOf(current), Speakers: chipsOf(speakers),
+	if dto.Suggestions == nil {
+		dto.Suggestions = []string{}
 	}
-}
-
-type wordBody struct {
-	Text    string `json:"text"`
-	StartMs int64  `json:"start_ms"`
-	EndMs   int64  `json:"end_ms"`
-}
-
-type segmentBody struct {
-	ID        int64      `json:"id"`
-	SpeakerID int64      `json:"speaker_id"`
-	StartMs   int64      `json:"start_ms"`
-	EndMs     int64      `json:"end_ms"`
-	Text      string     `json:"text"`
-	Edited    bool       `json:"edited"`
-	Words     []wordBody `json:"words"`
-}
-
-func segmentOf(segment domain.Segment) segmentBody {
-	words := make([]wordBody, 0, len(segment.Words))
-	for _, word := range segment.Words {
-		words = append(words, wordBody{Text: word.Text, StartMs: word.StartMs, EndMs: word.EndMs})
+	for _, step := range r.Steps {
+		dto.Steps = append(dto.Steps, stepOf(step))
 	}
-	return segmentBody{ID: segment.ID, SpeakerID: segment.SpeakerID, StartMs: segment.StartMs, EndMs: segment.EndMs, Text: segment.Text, Edited: segment.EditedAt != nil, Words: words}
-}
-
-type speakerBody struct {
-	ID           int64   `json:"id"`
-	Number       int     `json:"number"`
-	Name         *string `json:"name"`
-	Label        string  `json:"label"`
-	SegmentCount int     `json:"segment_count"`
-}
-
-func nameOf(speaker domain.Speaker) *string {
-	if speaker.Name == "" {
-		return nil
+	if r.Outline != nil {
+		outline := outlineOf(*r.Outline)
+		dto.Outline = &outline
+		dto.AppliedPreferences = outline.AppliedPreferences
 	}
-	return &speaker.Name
+	if r.Offer != nil {
+		offer := offerOf(*r.Offer)
+		dto.Offer = &offer
+	}
+	if r.Confirmation != nil {
+		dto.Confirmation = &wire.Confirmation{Summary: r.Confirmation.Summary, SlideIDs: ids(r.Confirmation.SlideIDs)}
+	}
+	if r.Failure != nil {
+		dto.Failure = &wire.Failure{Error: r.Failure.Message, Code: r.Failure.Code}
+	}
+	return dto
 }
 
-func speakerOf(speaker domain.Speaker) speakerBody {
-	return speakerBody{ID: speaker.ID, Number: speaker.Number, Name: nameOf(speaker), Label: speaker.Label(), SegmentCount: speaker.SegmentCount}
+type messageDTO struct {
+	ID        int64           `json:"id"`
+	Role      string          `json:"role"`
+	Text      string          `json:"text"`
+	Selection *wire.Selection `json:"selection"`
+	Run       *runDTO         `json:"run"`
+	CreatedAt string          `json:"created_at"`
 }
 
-type suggestionBody struct {
+func messageOf(m domain.Message) messageDTO {
+	dto := messageDTO{ID: m.ID, Role: m.Role, Text: m.Text, CreatedAt: stamp(m.CreatedAt)}
+	if m.Selection != nil {
+		dto.Selection = &wire.Selection{SlideID: m.Selection.SlideID, ElementID: m.Selection.ElementID}
+	}
+	if m.Run != nil {
+		run := runOf(*m.Run)
+		dto.Run = &run
+	}
+	return dto
+}
+
+type revisionDTO struct {
+	ID         int64   `json:"id"`
+	Number     int64   `json:"number"`
+	Author     string  `json:"author"`
+	Summary    string  `json:"summary"`
+	RunID      *int64  `json:"run_id"`
+	SlideIDs   []int64 `json:"slide_ids"`
+	CreatedAt  string  `json:"created_at"`
+	UndoneAt   *string `json:"undone_at"`
+	CanRestore bool    `json:"can_restore"`
+	CanRevert  bool    `json:"can_revert"`
+}
+
+func revisionOf(r domain.Revision) revisionDTO {
+	return revisionDTO{ID: r.ID, Number: r.Number, Author: string(r.Author), Summary: r.Summary, RunID: r.RunID, SlideIDs: touchedSlides(r.Changes), CreatedAt: stamp(r.CreatedAt), UndoneAt: stampOf(r.UndoneAt), CanRestore: r.CanRestore, CanRevert: r.CanRevert}
+}
+
+type sheetPreview struct {
+	Name    string `json:"name"`
+	Rows    int    `json:"rows"`
+	Columns int    `json:"columns"`
+}
+
+func sheetsOf(items []domain.SheetInfo) []sheetPreview {
+	result := make([]sheetPreview, len(items))
+	for index, item := range items {
+		result[index] = sheetPreview{Name: item.Name, Rows: item.Rows, Columns: item.Columns}
+	}
+	return result
+}
+
+type uploadDTO struct {
+	ID             int64          `json:"id"`
+	Kind           string         `json:"kind"`
+	Name           string         `json:"name"`
+	MediaType      string         `json:"media_type"`
+	ByteSize       int64          `json:"byte_size"`
+	Pages          *int           `json:"pages"`
+	Sheets         []sheetPreview `json:"sheets"`
+	SuggestedSheet *string        `json:"suggested_sheet"`
+	Width          *int           `json:"width"`
+	Height         *int           `json:"height"`
+	ExpiresAt      string         `json:"expires_at"`
+}
+
+func uploadOf(u domain.Upload) uploadDTO {
+	dto := uploadDTO{ID: u.ID, Kind: string(u.Kind), Name: u.Name, MediaType: u.MediaType, ByteSize: u.ByteSize, Pages: u.Pages, SuggestedSheet: u.Suggested, Width: u.Width, Height: u.Height, ExpiresAt: stamp(u.ExpiresAt)}
+	if u.Kind == domain.UploadDataset {
+		dto.Sheets = sheetsOf(u.Sheets)
+	}
+	return dto
+}
+
+type sourceDTO struct {
+	ID        int64          `json:"id"`
+	Name      string         `json:"name"`
+	Kind      string         `json:"kind"`
+	ByteSize  int64          `json:"byte_size"`
+	Pages     *int           `json:"pages"`
+	Summary   *string        `json:"summary"`
+	Outline   []wire.Outline `json:"outline"`
+	Status    string         `json:"status"`
+	Failure   *wire.Failure  `json:"failure"`
+	SlideIDs  []int64        `json:"slide_ids"`
+	CreatedAt string         `json:"created_at"`
+}
+
+func sourceOf(v source.View) sourceDTO {
+	s := v.Source
+	dto := sourceDTO{ID: s.ID, Name: s.Name, Kind: string(s.Kind), ByteSize: s.ByteSize, Pages: s.PageCount, Summary: s.Summary, Outline: wire.OutlineFrom(s.Outline), Status: string(s.Status), SlideIDs: ids(v.SlideIDs), CreatedAt: stamp(s.CreatedAt)}
+	if s.Failure != nil {
+		dto.Failure = &wire.Failure{Error: *s.Failure, Code: "source_empty"}
+	}
+	return dto
+}
+
+type elementRefDTO struct {
+	SlideID   int64  `json:"slide_id"`
+	ElementID string `json:"element_id"`
+}
+
+type datasetDTO struct {
+	ID             int64           `json:"id"`
+	Name           string          `json:"name"`
+	FileName       string          `json:"file_name"`
+	Sheet          *string         `json:"sheet"`
+	Sheets         []sheetPreview  `json:"sheets"`
+	Columns        []wire.Column   `json:"columns"`
+	RowCount       int             `json:"row_count"`
+	Preview        [][]any         `json:"preview"`
+	Version        int             `json:"version"`
+	FindingsStatus string          `json:"findings_status"`
+	Findings       []wire.Finding  `json:"findings"`
+	UsedBy         []elementRefDTO `json:"used_by"`
+	CreatedAt      string          `json:"created_at"`
+	UpdatedAt      string          `json:"updated_at"`
+}
+
+func datasetOf(v dataset.View) datasetDTO {
+	d := v.Dataset
+	dto := datasetDTO{ID: d.ID, Name: d.Name, FileName: d.FileName, Sheet: d.Sheet, Sheets: sheetsOf(d.Sheets), Columns: wire.ColumnsFrom(d.Columns), RowCount: d.RowCount, Preview: d.Preview, Version: d.Version, FindingsStatus: string(d.FindingsStatus), Findings: wire.FindingsFrom(d.Findings), UsedBy: []elementRefDTO{}, CreatedAt: stamp(d.CreatedAt), UpdatedAt: stamp(d.UpdatedAt)}
+	if dto.Preview == nil {
+		dto.Preview = [][]any{}
+	}
+	for _, ref := range v.UsedBy {
+		dto.UsedBy = append(dto.UsedBy, elementRefDTO{SlideID: ref.SlideID, ElementID: ref.ElementID})
+	}
+	return dto
+}
+
+type assetDTO struct {
 	ID        int64  `json:"id"`
+	Kind      string `json:"kind"`
 	Name      string `json:"name"`
-	AtMs      int64  `json:"at_ms"`
-	SegmentID int64  `json:"segment_id"`
+	MediaType string `json:"media_type"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	ByteSize  int64  `json:"byte_size"`
+	CreatedAt string `json:"created_at"`
 }
 
-type speakerDetailBody struct {
-	speakerBody
-	Suggestions []suggestionBody `json:"suggestions"`
+func assetOf(a domain.Asset) assetDTO {
+	return assetDTO{ID: a.ID, Kind: string(a.Kind), Name: a.Name, MediaType: a.MediaType, Width: a.Width, Height: a.Height, ByteSize: a.ByteSize, CreatedAt: stamp(a.CreatedAt)}
 }
 
-func speakerDetailOf(detail transcript.SpeakerDetail) speakerDetailBody {
-	body := speakerDetailBody{speakerBody: speakerOf(detail.Speaker), Suggestions: make([]suggestionBody, 0, len(detail.Suggestions))}
-	for _, suggestion := range detail.Suggestions {
-		body.Suggestions = append(body.Suggestions, suggestionBody{ID: suggestion.ID, Name: suggestion.Name, AtMs: suggestion.AtMs, SegmentID: suggestion.SegmentID})
+type exportDTO struct {
+	ID         int64         `json:"id"`
+	Format     string        `json:"format"`
+	Status     string        `json:"status"`
+	Revision   int64         `json:"revision"`
+	FileName   string        `json:"file_name"`
+	ByteSize   *int64        `json:"byte_size"`
+	Failure    *wire.Failure `json:"failure"`
+	CreatedAt  string        `json:"created_at"`
+	FinishedAt *string       `json:"finished_at"`
+	ExpiresAt  *string       `json:"expires_at"`
+}
+
+func exportOf(e domain.Export) exportDTO {
+	dto := exportDTO{ID: e.ID, Format: string(e.Format), Status: string(e.Status), Revision: e.Revision, FileName: e.FileName, ByteSize: e.ByteSize, CreatedAt: stamp(e.CreatedAt), FinishedAt: stampOf(e.FinishedAt), ExpiresAt: stampOf(e.ExpiresAt)}
+	if e.Failure != nil {
+		dto.Failure = &wire.Failure{Error: *e.Failure, Code: "render_failed"}
 	}
-	return body
+	return dto
 }
 
-type sceneBody struct {
-	ID          int64   `json:"id"`
-	StartMs     int64   `json:"start_ms"`
-	Description *string `json:"description"`
-	VisibleText *string `json:"visible_text"`
+type templateDTO struct {
+	ID           int64              `json:"id"`
+	Name         string             `json:"name"`
+	Origin       string             `json:"origin"`
+	BuiltinKey   *string            `json:"builtin_key"`
+	Own          bool               `json:"own"`
+	Theme        wire.Theme         `json:"theme"`
+	ImportReport *wire.ImportReport `json:"import_report"`
+	CreatedAt    string             `json:"created_at"`
+	UpdatedAt    string             `json:"updated_at"`
 }
 
-func textOrNil(text *string) *string {
-	if text == nil || *text == "" {
-		return nil
+func templateOf(t domain.Template) templateDTO {
+	dto := templateDTO{ID: t.ID, Name: t.Name, Origin: string(t.Origin), Own: t.AccountID != nil, Theme: wire.ThemeFrom(t.Theme), CreatedAt: stamp(t.CreatedAt), UpdatedAt: stamp(t.UpdatedAt)}
+	if t.BuiltinKey != nil {
+		key := string(*t.BuiltinKey)
+		dto.BuiltinKey = &key
 	}
-	return text
-}
-
-func sceneOf(scene domain.Scene) sceneBody {
-	return sceneBody{ID: scene.ID, StartMs: scene.StartMs, Description: textOrNil(scene.Description), VisibleText: textOrNil(scene.VisibleText)}
-}
-
-type chapterBody struct {
-	ID      int64  `json:"id"`
-	Title   string `json:"title"`
-	Summary string `json:"summary"`
-	StartMs int64  `json:"start_ms"`
-	SceneID *int64 `json:"scene_id"`
-}
-
-type decisionBody struct {
-	ID        int64  `json:"id"`
-	Text      string `json:"text"`
-	AtMs      int64  `json:"at_ms"`
-	SegmentID *int64 `json:"segment_id"`
-	SceneID   *int64 `json:"scene_id"`
-}
-
-type ownerBody struct {
-	Key       string `json:"key"`
-	Label     string `json:"label"`
-	SpeakerID *int64 `json:"speaker_id"`
-}
-
-type followUpBody struct {
-	ID        int64      `json:"id"`
-	Status    string     `json:"status"`
-	Quote     string     `json:"quote"`
-	AtMs      int64      `json:"at_ms"`
-	SegmentID int64      `json:"segment_id"`
-	Meeting   meetingRef `json:"meeting"`
-}
-
-type taskCore struct {
-	ID        int64      `json:"id"`
-	Text      string     `json:"text"`
-	Owner     *ownerBody `json:"owner"`
-	DueOn     *string    `json:"due_on"`
-	DueText   *string    `json:"due_text"`
-	AtMs      int64      `json:"at_ms"`
-	SegmentID *int64     `json:"segment_id"`
-	SceneID   *int64     `json:"scene_id"`
-	Done      bool       `json:"done"`
-}
-
-type taskBody struct {
-	taskCore
-	DoneAt    *time.Time     `json:"done_at"`
-	Meeting   meetingRef     `json:"meeting"`
-	FollowUps []followUpBody `json:"follow_ups"`
-}
-
-type sharedTaskBody struct {
-	taskCore
-}
-
-func coreOf(view domain.TaskView) taskCore {
-	task := view.Task
-	core := taskCore{ID: task.ID, Text: task.Text, AtMs: task.AtMs, SegmentID: task.SegmentID, SceneID: task.SceneID, Done: task.Done()}
-	if view.Owner != nil {
-		core.Owner = &ownerBody{Key: view.Owner.Key, Label: view.Owner.Label, SpeakerID: view.Owner.SpeakerID}
+	if t.ImportReport != nil {
+		report := wire.ReportFrom(*t.ImportReport)
+		dto.ImportReport = &report
 	}
-	if task.DueOn != nil {
-		due := task.DueOn.Format(dateLayout)
-		core.DueOn = &due
+	return dto
+}
+
+type presentationRefDTO struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
+
+type preferenceDTO struct {
+	ID           int64               `json:"id"`
+	Category     string              `json:"category"`
+	Text         string              `json:"text"`
+	Origin       string              `json:"origin"`
+	Presentation *presentationRefDTO `json:"presentation"`
+	CreatedAt    string              `json:"created_at"`
+	UpdatedAt    string              `json:"updated_at"`
+}
+
+func preferenceOf(p domain.Preference) preferenceDTO {
+	dto := preferenceDTO{ID: p.ID, Category: string(p.Category), Text: p.Text, Origin: string(p.Origin), CreatedAt: stamp(p.CreatedAt), UpdatedAt: stamp(p.UpdatedAt)}
+	if p.Presentation != nil {
+		dto.Presentation = &presentationRefDTO{ID: p.Presentation.ID, Title: p.Presentation.Title}
 	}
-	if task.DueText != "" {
-		core.DueText = &task.DueText
+	return dto
+}
+
+type wireQuery = wire.Query
+
+func wireSlide(s domain.Slide) wire.Slide {
+	return wire.SlideFrom(s)
+}
+
+type slideChangeDTO struct {
+	Slide     wire.Slide `json:"slide"`
+	Revision  int64      `json:"revision"`
+	Can       canDTO     `json:"can"`
+	UndoLabel *string    `json:"undo_label"`
+	RedoLabel *string    `json:"redo_label"`
+}
+
+func touchedSlides(changes []domain.Change) []int64 {
+	touched := domain.ContentTouched(changes)
+	result := make([]int64, 0, len(touched))
+	for id := range touched {
+		result = append(result, id)
 	}
-	return core
+	slices.Sort(result)
+	return result
 }
 
-func taskOf(view domain.TaskView) taskBody {
-	body := taskBody{taskCore: coreOf(view), Meeting: refOf(view.Meeting), FollowUps: make([]followUpBody, 0, len(view.FollowUps))}
-	if view.Task.DoneAt != nil {
-		doneAt := view.Task.DoneAt.UTC()
-		body.DoneAt = &doneAt
+type outlineSlideDTO struct {
+	Position int    `json:"position"`
+	Title    string `json:"title"`
+	Layout   string `json:"layout"`
+}
+
+type outlineDTO struct {
+	Title              string                   `json:"title"`
+	Slides             []outlineSlideDTO        `json:"slides"`
+	AppliedPreferences []wire.AppliedPreference `json:"applied_preferences"`
+}
+
+func outlineOf(o domain.Outline) outlineDTO {
+	full := wire.RunOutlineFrom(o)
+	dto := outlineDTO{Title: full.Title, Slides: []outlineSlideDTO{}, AppliedPreferences: full.Preferences}
+	for _, slide := range full.Slides {
+		dto.Slides = append(dto.Slides, outlineSlideDTO{Position: slide.Position, Title: slide.Title, Layout: slide.Layout})
 	}
-	for _, followUp := range view.FollowUps {
-		body.FollowUps = append(body.FollowUps, followUpBody{
-			ID: followUp.FollowUp.ID, Status: string(followUp.FollowUp.Status), Quote: followUp.FollowUp.Quote, AtMs: followUp.FollowUp.AtMs,
-			SegmentID: followUp.FollowUp.SegmentID, Meeting: refOf(followUp.Meeting),
-		})
-	}
-	return body
-}
-
-func tasksOf(views []domain.TaskView) []taskBody {
-	bodies := make([]taskBody, 0, len(views))
-	for _, view := range views {
-		bodies = append(bodies, taskOf(view))
-	}
-	return bodies
-}
-
-type taskFiltersBody struct {
-	Owners   []ownerOption   `json:"owners"`
-	Meetings []meetingOption `json:"meetings"`
-}
-
-type ownerOption struct {
-	Key       string `json:"key"`
-	Label     string `json:"label"`
-	OpenCount int    `json:"open_count"`
-}
-
-type meetingOption struct {
-	meetingRef
-	OpenCount int `json:"open_count"`
-}
-
-func filtersOf(filters domain.TaskFilters) taskFiltersBody {
-	body := taskFiltersBody{Owners: make([]ownerOption, 0, len(filters.Owners)), Meetings: make([]meetingOption, 0, len(filters.Meetings))}
-	for _, owner := range filters.Owners {
-		body.Owners = append(body.Owners, ownerOption{Key: owner.Key, Label: owner.Label, OpenCount: owner.OpenCount})
-	}
-	for _, option := range filters.Meetings {
-		body.Meetings = append(body.Meetings, meetingOption{meetingRef: refOf(option.Meeting), OpenCount: option.OpenCount})
-	}
-	return body
-}
-
-type notesCore struct {
-	Summary     *string        `json:"summary"`
-	GeneratedAt *time.Time     `json:"generated_at"`
-	Chapters    []chapterBody  `json:"chapters"`
-	Decisions   []decisionBody `json:"decisions"`
-}
-
-type notesBody struct {
-	notesCore
-	Stale bool       `json:"stale"`
-	Tasks []taskBody `json:"tasks"`
-}
-
-type sharedNotesBody struct {
-	notesCore
-	Tasks []sharedTaskBody `json:"tasks"`
-}
-
-func notesCoreOf(view domain.NotesView) notesCore {
-	core := notesCore{Summary: view.Summary, Chapters: make([]chapterBody, 0, len(view.Chapters)), Decisions: make([]decisionBody, 0, len(view.Decisions))}
-	if view.GeneratedAt != nil {
-		generated := view.GeneratedAt.UTC()
-		core.GeneratedAt = &generated
-	}
-	for _, chapter := range view.Chapters {
-		core.Chapters = append(core.Chapters, chapterBody{ID: chapter.ID, Title: chapter.Title, Summary: chapter.Summary, StartMs: chapter.StartMs, SceneID: chapter.SceneID})
-	}
-	for _, decision := range view.Decisions {
-		core.Decisions = append(core.Decisions, decisionBody{ID: decision.ID, Text: decision.Text, AtMs: decision.AtMs, SegmentID: decision.SegmentID, SceneID: decision.SceneID})
-	}
-	return core
-}
-
-func notesOf(view domain.NotesView) notesBody {
-	return notesBody{notesCore: notesCoreOf(view), Stale: view.Stale, Tasks: tasksOf(view.Tasks)}
-}
-
-func sharedNotesOf(view domain.NotesView) sharedNotesBody {
-	body := sharedNotesBody{notesCore: notesCoreOf(view), Tasks: make([]sharedTaskBody, 0, len(view.Tasks))}
-	for _, task := range view.Tasks {
-		body.Tasks = append(body.Tasks, sharedTaskBody{taskCore: coreOf(task)})
-	}
-	return body
-}
-
-type highlightBody struct {
-	Start int `json:"start"`
-	End   int `json:"end"`
-}
-
-type hitBody struct {
-	Kind       string          `json:"kind"`
-	Meeting    meetingRef      `json:"meeting"`
-	AtMs       int64           `json:"at_ms"`
-	SegmentID  *int64          `json:"segment_id"`
-	SceneID    *int64          `json:"scene_id"`
-	Speaker    *speakerChip    `json:"speaker"`
-	Text       string          `json:"text"`
-	Highlights []highlightBody `json:"highlights"`
-}
-
-func idOrNil(id int64) *int64 {
-	if id == 0 {
-		return nil
-	}
-	return &id
-}
-
-func hitOf(hit search.Hit) hitBody {
-	body := hitBody{
-		Kind: string(hit.Hit.Kind), Meeting: refOf(hit.Meeting), AtMs: hit.Hit.AtMs, SegmentID: idOrNil(hit.Hit.SegmentID), SceneID: idOrNil(hit.Hit.SceneID),
-		Text: hit.Hit.Text, Highlights: make([]highlightBody, 0, len(hit.Hit.Highlights)),
-	}
-	if hit.Speaker != nil {
-		body.Speaker = &speakerChip{ID: hit.Speaker.ID, Number: hit.Speaker.Number, Label: hit.Speaker.Label()}
-	}
-	for _, highlight := range hit.Hit.Highlights {
-		body.Highlights = append(body.Highlights, highlightBody{Start: highlight.Start, End: highlight.End})
-	}
-	return body
-}
-
-type clipBody struct {
-	ID         int64     `json:"id"`
-	Title      string    `json:"title"`
-	StartMs    int64     `json:"start_ms"`
-	EndMs      int64     `json:"end_ms"`
-	Status     string    `json:"status"`
-	Failure    *string   `json:"failure"`
-	ShareToken *string   `json:"share_token"`
-	CreatedAt  time.Time `json:"created_at"`
-}
-
-func clipOf(clip domain.Clip) clipBody {
-	body := clipBody{ID: clip.ID, Title: clip.Title, StartMs: clip.StartMs, EndMs: clip.EndMs, Status: string(clip.Status), ShareToken: tokenOf(clip.ShareToken), CreatedAt: clip.CreatedAt.UTC()}
-	if clip.Failure != "" {
-		body.Failure = &clip.Failure
-	}
-	return body
-}
-
-type sharedClipBody struct {
-	Title   string            `json:"title"`
-	StartMs int64             `json:"start_ms"`
-	EndMs   int64             `json:"end_ms"`
-	Width   int               `json:"width"`
-	Height  int               `json:"height"`
-	Meeting sharedClipMeeting `json:"meeting"`
-}
-
-type sharedClipMeeting struct {
-	Title      string    `json:"title"`
-	RecordedAt time.Time `json:"recorded_at"`
-}
-
-func sharedClipOf(clip domain.Clip, origin domain.Meeting) sharedClipBody {
-	width, height := origin.Width, origin.Height
-	if !origin.HasVideo || width <= 0 || height <= 0 {
-		width, height = audioClipWidth, audioClipHeight
-	}
-	return sharedClipBody{
-		Title: clip.Title, StartMs: clip.StartMs, EndMs: clip.EndMs, Width: width, Height: height,
-		Meeting: sharedClipMeeting{Title: origin.Title, RecordedAt: origin.RecordedAt.UTC()},
-	}
+	return dto
 }

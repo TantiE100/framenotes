@@ -11,6 +11,7 @@ const (
 	ErrorKindUnauthorized
 	ErrorKindUnavailable
 	ErrorKindForbidden
+	ErrorKindTooLarge
 )
 
 type Error struct {
@@ -58,8 +59,4 @@ func conflict(message string) *Error {
 
 func unauthorized(message string) *Error {
 	return &Error{Kind: ErrorKindUnauthorized, Message: message}
-}
-
-func unavailable(message string) *Error {
-	return &Error{Kind: ErrorKindUnavailable, Message: message}
 }
