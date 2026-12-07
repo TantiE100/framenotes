@@ -19,3 +19,14 @@ func hasControl(text string) bool {
 		return unicode.IsControl(r) && r != '\n' && r != '\t'
 	})
 }
+
+func singleSpaced(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
+func truncateRunes(text string, limit int) string {
+	if textLength(text) <= limit {
+		return text
+	}
+	return string([]rune(text)[:limit])
+}

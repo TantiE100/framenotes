@@ -63,7 +63,3 @@ func unauthorized(message string) *Error {
 func unavailable(message string) *Error {
 	return &Error{Kind: ErrorKindUnavailable, Message: message}
 }
-
-func forbidden(message string) *Error {
-	return &Error{Kind: ErrorKindForbidden, Message: message}
-}
