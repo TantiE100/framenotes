@@ -1,0 +1,34 @@
+import type { components } from "./schema.gen";
+
+type Schemas = components["schemas"];
+
+export type Editor = Schemas["Editor"];
+export type LoginInput = Schemas["LoginInput"];
+export type ProjectInput = Schemas["ProjectInput"];
+export type ProjectSummary = Schemas["ProjectSummary"];
+export type ProjectDetail = Schemas["ProjectDetail"];
+export type ProjectStatus = Schemas["ProjectStatus"];
+export type Version = Schemas["Version"];
+export type VersionDetail = Schemas["VersionDetail"];
+export type VersionStatus = Schemas["VersionStatus"];
+export type Decision = Schemas["Decision"];
+export type TasksStatus = Schemas["TasksStatus"];
+export type Media = Schemas["Media"];
+export type FrameRate = Schemas["FrameRate"];
+export type Can = Schemas["Can"];
+export type UploadLimits = Schemas["UploadLimits"];
+export type TranscriptSegment = Schemas["TranscriptSegment"];
+export type Point = Schemas["Point"];
+export type Stroke = Schemas["Stroke"];
+export type Tool = Stroke["tool"];
+export type Comment = Schemas["Comment"];
+export type CommentInput = Schemas["CommentInput"];
+export type CommentEditInput = Schemas["CommentEditInput"];
+export type DecisionInput = Schemas["DecisionInput"];
+export type ConfirmationInput = Schemas["ConfirmationInput"];
+export type Verification = Schemas["Verification"];
+export type Task = Schemas["Task"];
+export type TaskBoard = Schemas["TaskBoard"];
+export type ChatMessage = Schemas["ChatMessage"];
+export type ErrorBody = Schemas["Error"];
+export type ErrorCode = ErrorBody["code"];
