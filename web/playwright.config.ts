@@ -8,15 +8,20 @@ function required(name: string): string {
   return value;
 }
 
+const mocked = process.env["E2E_MOCK"] === "1";
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.ts",
-  timeout: 600_000,
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   workers: 1,
   fullyParallel: false,
   reporter: "list",
   outputDir: "test-results",
+  webServer: mocked
+    ? { command: "pnpm start --mode mock", url: required("E2E_URL"), reuseExistingServer: true, timeout: 60_000 }
+    : undefined,
   use: {
     baseURL: required("E2E_URL"),
     channel: "chrome",
@@ -24,5 +29,14 @@ export default defineConfig({
     locale: "es-BO",
     timezoneId: "America/La_Paz",
     trace: "off",
+    actionTimeout: 15_000,
+    permissions: ["camera", "microphone"],
+    launchOptions: {
+      args: [
+        "--autoplay-policy=no-user-gesture-required",
+        "--use-fake-ui-for-media-stream",
+        "--use-fake-device-for-media-stream",
+      ],
+    },
   },
 });

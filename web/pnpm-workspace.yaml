@@ -2,7 +2,6 @@ packages:
   - "."
 
 allowBuilds:
-  "@parcel/watcher": false
+  "@ui-sdk/core": false
   esbuild: false
-  lmdb: false
-  msgpackr-extract: false
+  msw: false

@@ -1,0 +1,148 @@
+.notes {
+  display: grid;
+  gap: var(--space-8);
+  align-content: start;
+  padding-bottom: var(--space-8);
+}
+
+.notes-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.notes-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: var(--text-13);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.summary {
+  max-width: 62ch;
+  font-family: var(--font-serif);
+  font-size: var(--text-17);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.notes-none,
+.notes-note {
+  color: var(--ink-meta);
+  font-size: var(--text-15);
+}
+
+.stale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid #ecd9a0;
+  border-radius: var(--radius-surface);
+  background: #fff8e1;
+  font-size: var(--text-13);
+}
+
+.chapters {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.chapter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-surface);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+
+.chapter:not(:has(.chapter-thumb)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.chapter:hover {
+  background: var(--sheet);
+  border-color: var(--line);
+}
+
+.chapter[data-active] {
+  background: var(--accent-wash);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.chapter-thumb {
+  width: 112px;
+}
+
+.chapter-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chapter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.chapter-head .time {
+  padding: 0;
+  color: var(--accent);
+}
+
+.chapter-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-17);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.chapter-summary {
+  color: var(--ink-soft);
+  font-size: var(--text-13);
+  line-height: 1.5;
+}
+
+.decisions {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+.decision {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--sheet);
+}
+
+.decision-mark {
+  width: 8px;
+  height: 8px;
+  translate: 0 -1px;
+  background: var(--accent);
+  rotate: 45deg;
+}
+
+.decision-text {
+  font-size: var(--text-15);
+  line-height: 1.5;
+}

@@ -1,0 +1,40 @@
+import type { components } from "@/lib/schema.gen.ts";
+
+type Schemas = components["schemas"];
+
+export type Account = Schemas["Account"];
+export type Limits = Schemas["Limits"];
+export type Meeting = Schemas["Meeting"];
+export type MeetingSummary = Schemas["MeetingSummary"];
+export type MeetingRef = Schemas["MeetingRef"];
+export type SharedMeeting = Schemas["SharedMeeting"];
+export type Stage = Schemas["Stage"];
+export type StageProgress = Schemas["StageProgress"];
+export type StageState = Schemas["StageState"];
+export type Source = Schemas["Source"];
+export type SpeakerChip = Schemas["SpeakerChip"];
+export type Speaker = Schemas["Speaker"];
+export type SpeakerDetail = Schemas["SpeakerDetail"];
+export type Suggestion = Schemas["Suggestion"];
+export type Segment = Schemas["Segment"];
+export type Word = Schemas["Word"];
+export type Scene = Schemas["Scene"];
+export type Notes = Schemas["Notes"];
+export type SharedNotes = Schemas["SharedNotes"];
+export type Chapter = Schemas["Chapter"];
+export type Decision = Schemas["Decision"];
+export type Task = Schemas["Task"];
+export type SharedTask = Schemas["SharedTask"];
+export type FollowUp = Schemas["FollowUp"];
+export type TaskFilters = Schemas["TaskFilters"];
+export type SearchHit = Schemas["SearchHit"];
+export type ChatMessage = Schemas["ChatMessage"];
+export type AskCitation = Schemas["AskCitation"];
+export type Clip = Schemas["Clip"];
+export type SharedClip = Schemas["SharedClip"];
+export type ClipBound = Schemas["ClipBound"];
+export type TaskOwner = Schemas["TaskOwner"];
+export type MeetingCan = Schemas["MeetingCan"];
+
+export type Page<T> = { items: T[]; next_cursor: string | null };
+export type ClipInput = Schemas["ClipInput"];

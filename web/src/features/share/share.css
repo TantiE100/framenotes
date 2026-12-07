@@ -1,0 +1,96 @@
+.guest {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.guest-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.guest-brand {
+  display: inline-flex;
+  font-size: 17px;
+}
+
+.guest-note {
+  color: var(--ink-meta);
+  font-size: var(--text-13);
+}
+
+.clip-stage {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  padding: var(--space-8) var(--gutter);
+  background: linear-gradient(180deg, var(--paper), #f2efe8);
+}
+
+.clip-view {
+  display: grid;
+  gap: var(--space-5);
+  width: min(100%, 1100px);
+}
+
+.clip-frame {
+  width: 100%;
+  max-height: calc(100dvh - 240px);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--radius-surface);
+  background: var(--stage);
+  box-shadow: var(--shadow-float);
+}
+
+.clip-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.clip-info {
+  display: grid;
+  gap: 6px;
+  max-width: 70ch;
+}
+
+.clip-heading {
+  font-family: var(--font-serif);
+  font-size: var(--text-32);
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.clip-source {
+  color: var(--ink-soft);
+  font-size: var(--text-15);
+}
+
+.clip-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-meta);
+  font-size: var(--text-13);
+}
+
+.clip-loading {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 1100px);
+}
+
+.clip-video-skeleton {
+  aspect-ratio: 16 / 9;
+}

@@ -2,14 +2,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { parse } from "yaml";
 
 export const limitedSchemas = [
-  "ProjectInput",
-  "CommentInput",
-  "CommentEditInput",
-  "DecisionInput",
-  "ConfirmationInput",
-  "Stroke",
+  "SignupInput",
+  "LoginInput",
+  "UploadInput",
+  "MeetingInput",
+  "SegmentInput",
+  "SpeakerInput",
+  "ClipInput",
   "ChatMessage",
-  "AssistantInput",
+  "AskInput",
 ] as const;
 
 const keywords = ["minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems"] as const;
@@ -20,13 +21,24 @@ export type Limits = Record<string, Record<string, Partial<Record<Keyword, numbe
 
 type Property = Record<string, unknown>;
 
-type Contract = { components: { schemas: Record<string, { properties?: Record<string, Property> }> } };
+type Contract = {
+  paths: Record<string, Record<string, { parameters?: Array<{ name: string; schema?: Property }> }>>;
+  components: { schemas: Record<string, { properties?: Record<string, Property> }> };
+};
 
-function numberOf(schema: string, property: string, keyword: Keyword, value: unknown): number {
-  if (typeof value !== "number") {
-    throw new Error(`${schema}.${property}.${keyword} is not a number`);
+function pick(definition: Property): Partial<Record<Keyword, number>> {
+  const found: Partial<Record<Keyword, number>> = {};
+  for (const keyword of keywords) {
+    const value = definition[keyword];
+    if (value === undefined) {
+      continue;
+    }
+    if (typeof value !== "number") {
+      throw new Error(`${keyword} is not a number`);
+    }
+    found[keyword] = value;
   }
-  return value;
+  return found;
 }
 
 export function limitsOf(contract: Contract, schemas: readonly string[]): Limits {
@@ -38,17 +50,17 @@ export function limitsOf(contract: Contract, schemas: readonly string[]): Limits
     }
     limits[name] = {};
     for (const [property, definition] of Object.entries(properties)) {
-      const found: Partial<Record<Keyword, number>> = {};
-      for (const keyword of keywords) {
-        if (definition[keyword] !== undefined) {
-          found[keyword] = numberOf(name, property, keyword, definition[keyword]);
-        }
-      }
+      const found = pick(definition);
       if (Object.keys(found).length > 0) {
         limits[name][property] = found;
       }
     }
   }
+  const search = contract.paths["/search"]?.["get"]?.parameters?.find((parameter) => parameter.name === "q");
+  if (search?.schema === undefined) {
+    throw new Error("the contract has no search parameter q");
+  }
+  limits["SearchQuery"] = { q: pick(search.schema) };
   return limits;
 }
 

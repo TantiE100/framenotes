@@ -1,0 +1,83 @@
+@layer ui-sdk;
+
+:root {
+  color-scheme: light;
+  --paper: #faf8f4;
+  --sheet: #ffffff;
+  --line: #e8e4dc;
+  --line-strong: #d6d0c4;
+  --ink: #1a1917;
+  --ink-soft: #5f5b54;
+  --ink-faint: #8f8a81;
+  --ink-meta: #756f66;
+  --accent: #2f4bd8;
+  --accent-ink: #263fb8;
+  --accent-wash: #eef0fc;
+  --highlight: #fff1b8;
+  --done: #2e7d4f;
+  --done-wash: #e8f3ec;
+  --error: #c2410c;
+  --error-wash: #fdeee6;
+  --stage: #141414;
+
+  --font-ui: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-12: 12px;
+  --text-13: 13px;
+  --text-15: 15px;
+  --text-17: 17px;
+  --text-22: 22px;
+  --text-32: 32px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --control: 36px;
+  --gutter: clamp(16px, 2.6vw, 48px);
+  --rail: 76px;
+  --bottombar: 64px;
+
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 160ms;
+  --slow: 220ms;
+  --shadow-float: 0 1px 2px rgb(26 25 23 / 6%), 0 8px 24px -4px rgb(26 25 23 / 14%);
+
+  --ui-font-sans: var(--font-ui);
+  --ui-font-mono: var(--font-mono);
+  --ui-font-size: 15px;
+  --ui-radius: var(--radius-control);
+  --ui-background: var(--sheet);
+  --ui-foreground: var(--ink);
+  --ui-muted: var(--paper);
+  --ui-muted-foreground: var(--ink-soft);
+  --ui-border: var(--line);
+  --ui-input: var(--line-strong);
+  --ui-primary: var(--accent);
+  --ui-primary-foreground: #ffffff;
+  --ui-ring: var(--accent);
+  --ui-ring-border: var(--accent);
+  --ui-destructive: var(--error);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
+  }
+}
+
+@media (max-width: 879px) {
+  :root {
+    --gutter: 16px;
+  }
+}

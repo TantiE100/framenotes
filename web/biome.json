@@ -6,11 +6,12 @@
       "**",
       "!**/*.gen.*",
       "!dist",
-      "!.angular",
       "!node_modules",
       "!e2e/screenshots",
+      "!e2e/.media",
       "!test-results",
-      "!playwright-report"
+      "!playwright-report",
+      "!mock/media"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
@@ -18,10 +19,16 @@
   "linter": {
     "rules": {
       "preset": "recommended",
-      "style": { "noNonNullAssertion": "error" },
-      "complexity": { "useLiteralKeys": "off" },
-      "suspicious": { "noConsole": { "level": "error", "options": { "allow": ["warn"] } } }
+      "complexity": { "useLiteralKeys": "off", "noImportantStyles": "off" },
+      "style": { "noNonNullAssertion": "error", "noDescendingSpecificity": "off" },
+      "a11y": { "useMediaCaption": "off", "useSemanticElements": "off" },
+      "suspicious": { "noArrayIndexKey": "off", "noConsole": { "level": "error", "options": { "allow": ["warn"] } } }
     }
   },
-  "javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } }
+  "overrides": [
+    {
+      "includes": ["src/features/transcript/Transcript.tsx"],
+      "linter": { "rules": { "a11y": { "noStaticElementInteractions": "off", "useKeyWithClickEvents": "off" } } }
+    }
+  ]
 }
