@@ -1,0 +1,424 @@
+{
+  "title": "Resultados de ventas 2026",
+  "author": "Ana Ejemplo",
+  "theme": {
+    "family": "executive",
+    "colors": {
+      "background": "#FFFFFF",
+      "surface": "#F4F5F7",
+      "text": "#0F172A",
+      "muted": "#64748B",
+      "primary": "#0F172A",
+      "on_primary": "#FFFFFF",
+      "accent": "#E8590C",
+      "grid": "#E2E8F0"
+    },
+    "palette": ["#0F172A", "#E8590C", "#94A3B8", "#0E7490", "#CBD5E1", "#D97706"],
+    "fonts": { "heading": { "web": "Inter", "office": "Inter" }, "body": { "web": "Inter", "office": "Inter" } },
+    "logo_asset_id": null,
+    "transition": "slide"
+  },
+  "slides": [
+    {
+      "id": 101,
+      "position": 1,
+      "layout": "cover",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Resultados de ventas 2026" },
+        {
+          "id": "e2",
+          "type": "text",
+          "slot": "subtitle",
+          "text": "Distribuidora Ejemplo · Revisión para el directorio"
+        }
+      ],
+      "figures": {},
+      "notes": "Saludar y presentar el objetivo: revisar cómo cerró 2026 frente a 2025 y frente al plan comercial.",
+      "citations": [],
+      "review": []
+    },
+    {
+      "id": 102,
+      "position": 2,
+      "layout": "title_text",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Qué veremos hoy" },
+        {
+          "id": "e2",
+          "type": "bullets",
+          "slot": "body",
+          "heading": null,
+          "items": [
+            "Cómo cerró el año por región",
+            "Qué productos empujaron el crecimiento",
+            "Dónde no llegamos a la meta",
+            "Qué proponemos para 2027"
+          ]
+        },
+        { "id": "e3", "type": "icon", "slot": "icon", "name": "list-checks" }
+      ],
+      "figures": {},
+      "notes": "Agenda de cuatro puntos; cada uno tiene su diapositiva.",
+      "citations": [],
+      "review": []
+    },
+    {
+      "id": 103,
+      "position": 3,
+      "layout": "stat",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Las ventas de 2026 superaron al año anterior" },
+        {
+          "id": "e2",
+          "type": "stat",
+          "slot": "stat",
+          "figure": "f1",
+          "label": "Ventas totales de 2026",
+          "comparison": "{{f2}} más que en 2025, que cerró en {{f3}}."
+        }
+      ],
+      "figures": {
+        "f1": {
+          "text": "Bs 4 615 036",
+          "value": 4615036.2,
+          "explanation": "Suma de Total (Bs) en ventas.xlsx · Ventas donde Fecha está en 2026",
+          "formula": null,
+          "format": { "style": "currency", "decimals": 0, "scale": "one", "unit": null },
+          "status": "ok"
+        },
+        "f2": {
+          "text": "6,2 %",
+          "value": 6.17,
+          "explanation": "Variación de la suma de Total (Bs) entre 2025 y 2026",
+          "formula": null,
+          "format": { "style": "percent", "decimals": 0, "scale": "one", "unit": null },
+          "status": "ok"
+        },
+        "f3": {
+          "text": "Bs 4 346 957",
+          "value": 4346956.88,
+          "explanation": "Suma de Total (Bs) en ventas.xlsx · Ventas donde Fecha está en 2025",
+          "formula": null,
+          "format": { "style": "currency", "decimals": 0, "scale": "one", "unit": null },
+          "status": "ok"
+        }
+      },
+      "notes": "La cifra sale directo de la tabla de ventas; el plan comercial pedía crecer 5 %.",
+      "citations": [
+        {
+          "id": "c1",
+          "source_id": 4,
+          "source_name": "plan-comercial.pdf",
+          "page": 2,
+          "section": null,
+          "quote": "La meta de crecimiento anual es del 5 % sobre 2025",
+          "claim": "El plan pedía crecer 5 %"
+        }
+      ],
+      "review": []
+    },
+    {
+      "id": 104,
+      "position": 4,
+      "layout": "chart",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Norte lidera el crecimiento" },
+        {
+          "id": "e2",
+          "type": "chart",
+          "slot": "chart",
+          "chart_type": "bar",
+          "query": {
+            "dataset_id": 7,
+            "filters": [],
+            "group_by": [{ "column": "region", "bucket": null }],
+            "measures": [{ "column": "total_bs", "aggregate": "sum" }],
+            "order_by": [],
+            "limit": null
+          },
+          "category": "region",
+          "series": "fecha",
+          "unit": "Bs",
+          "data": {
+            "categories": ["Centro", "Norte", "Occidente", "Sur"],
+            "series": [
+              { "name": "2025", "values": [1067787.73, 1082418.31, 1107583.2, 1089467.64] },
+              { "name": "2026", "values": [1161630.8, 1225417.71, 1187952.4, 1040035.55] }
+            ],
+            "measure_label": "Suma de Total (Bs)",
+            "source_label": "ventas.xlsx · Ventas · suma de Total (Bs) por Región y año"
+          },
+          "status": "ok"
+        },
+        {
+          "id": "e3",
+          "type": "text",
+          "slot": "caption",
+          "text": "El Norte vendió {{f1}} en 2026, {{f2}} más que en 2025."
+        }
+      ],
+      "figures": {
+        "f1": {
+          "text": "Bs 1 225 418",
+          "value": 1225417.71,
+          "explanation": "Suma de Total (Bs) en ventas.xlsx · Ventas donde Región es Norte y Fecha está en 2026",
+          "formula": null,
+          "format": { "style": "currency", "decimals": 0, "scale": "one", "unit": null },
+          "status": "ok"
+        },
+        "f2": {
+          "text": "13,2 %",
+          "value": 13.21,
+          "explanation": "Variación de la suma de Total (Bs) del Norte entre 2025 y 2026",
+          "formula": null,
+          "format": { "style": "percent", "decimals": 0, "scale": "one", "unit": null },
+          "status": "ok"
+        }
+      },
+      "notes": "El Norte creció por la ruta de Montero, abierta en marzo.",
+      "citations": [
+        {
+          "id": "c1",
+          "source_id": 4,
+          "source_name": "plan-comercial.pdf",
+          "page": 3,
+          "section": null,
+          "quote": "Se abrió una ruta semanal en Montero desde marzo",
+          "claim": "La ruta de Montero se abrió en marzo"
+        }
+      ],
+      "review": []
+    },
+    {
+      "id": 105,
+      "position": 5,
+      "layout": "two_columns",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Quién cumplió su meta y quién no" },
+        {
+          "id": "e2",
+          "type": "bullets",
+          "slot": "left",
+          "heading": "Cumplieron",
+          "items": ["Norte: 113 % de la meta", "Centro: 104 % de la meta"]
+        },
+        {
+          "id": "e3",
+          "type": "bullets",
+          "slot": "right",
+          "heading": "No cumplieron",
+          "items": ["Occidente: 97 % de la meta", "Sur: 89 % de la meta, por el cierre de la ruta del valle"]
+        }
+      ],
+      "figures": {},
+      "notes": "Las metas por región vienen del plan comercial, página 4.",
+      "citations": [
+        {
+          "id": "c1",
+          "source_id": 4,
+          "source_name": "plan-comercial.pdf",
+          "page": 4,
+          "section": null,
+          "quote": "Metas por región: Norte Bs 1 084 000, Centro Bs 1 117 000",
+          "claim": "Metas por región"
+        }
+      ],
+      "review": []
+    },
+    {
+      "id": 106,
+      "position": 6,
+      "layout": "chart",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Las ventas suben desde el segundo trimestre" },
+        {
+          "id": "e2",
+          "type": "chart",
+          "slot": "chart",
+          "chart_type": "line",
+          "query": {
+            "dataset_id": 7,
+            "filters": [],
+            "group_by": [{ "column": "region", "bucket": null }],
+            "measures": [{ "column": "total_bs", "aggregate": "sum" }],
+            "order_by": [],
+            "limit": null
+          },
+          "category": "region",
+          "series": "fecha",
+          "unit": "Bs",
+          "data": {
+            "categories": ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"],
+            "series": [
+              {
+                "name": "2025",
+                "values": [
+                  301200, 288400, 312900, 329800, 351000, 342700, 365400, 372100, 358300, 361500, 398800, 464800
+                ]
+              },
+              {
+                "name": "2026",
+                "values": [
+                  318900, 301500, 340200, 361800, 389900, 381400, 392700, 405300, 399000, 412800, 431600, 480000
+                ]
+              }
+            ],
+            "measure_label": "Suma de Total (Bs)",
+            "source_label": "ventas.xlsx · Ventas · suma de Total (Bs) por mes y año"
+          },
+          "status": "ok"
+        },
+        {
+          "id": "e3",
+          "type": "text",
+          "slot": "caption",
+          "text": "Diciembre sigue siendo el mejor mes del año en los dos periodos."
+        }
+      ],
+      "figures": {},
+      "notes": "La curva de 2026 va por encima de 2025 desde enero.",
+      "citations": [],
+      "review": []
+    },
+    {
+      "id": 107,
+      "position": 7,
+      "layout": "chart",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Cinco productos explican la mitad del crecimiento" },
+        {
+          "id": "e2",
+          "type": "chart",
+          "slot": "chart",
+          "chart_type": "bar_horizontal",
+          "query": {
+            "dataset_id": 7,
+            "filters": [],
+            "group_by": [{ "column": "region", "bucket": null }],
+            "measures": [{ "column": "total_bs", "aggregate": "sum" }],
+            "order_by": [],
+            "limit": null
+          },
+          "category": "region",
+          "series": null,
+          "unit": "Bs",
+          "data": {
+            "categories": [
+              "Café molido 500 g",
+              "Yerba mate 1 kg",
+              "Aceite de girasol 900 ml",
+              "Harina de trigo 1 kg",
+              "Arroz grano largo 1 kg"
+            ],
+            "series": [{ "name": "2026", "values": [612400, 548900, 497300, 455100, 402800] }],
+            "measure_label": "Suma de Total (Bs)",
+            "source_label": "ventas.xlsx · Ventas · suma de Total (Bs) por producto, los cinco mayores"
+          },
+          "status": "ok"
+        }
+      ],
+      "figures": {},
+      "notes": "Se muestran solo los cinco primeros del ranking.",
+      "citations": [],
+      "review": []
+    },
+    {
+      "id": 108,
+      "position": 8,
+      "layout": "table",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Resumen por región" },
+        {
+          "id": "e2",
+          "type": "table",
+          "slot": "table",
+          "query": {
+            "dataset_id": 7,
+            "filters": [],
+            "group_by": [],
+            "measures": [{ "column": "total_bs", "aggregate": "sum" }],
+            "order_by": [],
+            "limit": null
+          },
+          "header": ["Región", "2025 (Bs)", "2026 (Bs)", "Variación", "Meta"],
+          "rows": [
+            ["Centro", "1 067 788", "1 161 631", "8,8 %", "Cumplida"],
+            ["Norte", "1 082 418", "1 225 418", "13,2 %", "Cumplida"],
+            ["Occidente", "1 107 583", "1 187 952", "7,3 %", "No cumplida"],
+            ["Sur", "1 089 468", "1 040 036", "-4,5 %", "No cumplida"]
+          ],
+          "status": "ok"
+        },
+        {
+          "id": "e3",
+          "type": "text",
+          "slot": "caption",
+          "text": "Fuente: ventas.xlsx · Ventas; metas del plan comercial."
+        }
+      ],
+      "figures": {},
+      "notes": "La tabla se recalcula si se reemplaza el archivo de ventas.",
+      "citations": [],
+      "review": []
+    },
+    {
+      "id": 109,
+      "position": 9,
+      "layout": "section",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Qué hacemos en 2027" },
+        { "id": "e2", "type": "text", "slot": "subtitle", "text": "Tres prioridades para sostener el crecimiento" },
+        { "id": "e3", "type": "icon", "slot": "icon", "name": "flag" }
+      ],
+      "figures": {},
+      "notes": "Cambio de bloque: de los resultados a las propuestas.",
+      "citations": [],
+      "review": []
+    },
+    {
+      "id": 110,
+      "position": 10,
+      "layout": "title_text",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Tres prioridades comerciales" },
+        {
+          "id": "e2",
+          "type": "bullets",
+          "slot": "body",
+          "heading": null,
+          "items": [
+            "Reabrir la ruta del valle en el Sur antes de marzo",
+            "Repetir en Occidente el modelo de ruta semanal del Norte",
+            "[Pendiente: metas numéricas 2027]"
+          ]
+        },
+        { "id": "e3", "type": "icon", "slot": "icon", "name": "target" }
+      ],
+      "figures": {},
+      "notes": "Faltan las metas numéricas de 2027; se completan con finanzas.",
+      "citations": [],
+      "review": [
+        { "code": "pending_info", "message": "Falta completar las metas numéricas de 2027.", "element_id": "e2" }
+      ]
+    },
+    {
+      "id": 111,
+      "position": 11,
+      "layout": "closing",
+      "elements": [
+        { "id": "e1", "type": "title", "slot": "title", "text": "Gracias" },
+        { "id": "e2", "type": "text", "slot": "subtitle", "text": "Preguntas y comentarios" }
+      ],
+      "figures": {},
+      "notes": "Abrir el espacio de preguntas.",
+      "citations": [],
+      "review": []
+    }
+  ],
+  "images": {
+    "60": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22hsl(150%2045%25%2078%25)%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22hsl(180%2040%25%2058%25)%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%221180%22%20cy%3D%22260%22%20r%3D%22120%22%20fill%3D%22hsl(190%2070%25%2092%25)%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L420%20420%20L760%20720%20L1050%20520%20L1600%20900%20Z%22%20fill%3D%22hsl(150%2038%25%2034%25)%22%20opacity%3D%220.85%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L300%20640%20L640%20860%20L900%20700%20L1600%20900%20Z%22%20fill%3D%22hsl(150%2034%25%2024%25)%22%20opacity%3D%220.9%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22110%22%20font-family%3D%22sans-serif%22%20font-size%3D%2256%22%20fill%3D%22%23fff%22%20opacity%3D%220.9%22%3ECancha%3C%2Ftext%3E%3C%2Fsvg%3E",
+    "61": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22hsl(20%2045%25%2078%25)%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22hsl(50%2040%25%2058%25)%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%221180%22%20cy%3D%22260%22%20r%3D%22120%22%20fill%3D%22hsl(60%2070%25%2092%25)%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L420%20420%20L760%20720%20L1050%20520%20L1600%20900%20Z%22%20fill%3D%22hsl(20%2038%25%2034%25)%22%20opacity%3D%220.85%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L300%20640%20L640%20860%20L900%20700%20L1600%20900%20Z%22%20fill%3D%22hsl(20%2034%25%2024%25)%22%20opacity%3D%220.9%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22110%22%20font-family%3D%22sans-serif%22%20font-size%3D%2256%22%20fill%3D%22%23fff%22%20opacity%3D%220.9%22%3EReserva%3C%2Ftext%3E%3C%2Fsvg%3E",
+    "62": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22hsl(210%2045%25%2078%25)%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22hsl(240%2040%25%2058%25)%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%221180%22%20cy%3D%22260%22%20r%3D%22120%22%20fill%3D%22hsl(250%2070%25%2092%25)%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L420%20420%20L760%20720%20L1050%20520%20L1600%20900%20Z%22%20fill%3D%22hsl(210%2038%25%2034%25)%22%20opacity%3D%220.85%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L300%20640%20L640%20860%20L900%20700%20L1600%20900%20Z%22%20fill%3D%22hsl(210%2034%25%2024%25)%22%20opacity%3D%220.9%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22110%22%20font-family%3D%22sans-serif%22%20font-size%3D%2256%22%20fill%3D%22%23fff%22%20opacity%3D%220.9%22%3EGr%C3%A1fico%3C%2Ftext%3E%3C%2Fsvg%3E",
+    "90": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20900%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22hsl(340%2045%25%2078%25)%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22hsl(10%2040%25%2058%25)%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%221600%22%20height%3D%22900%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%221180%22%20cy%3D%22260%22%20r%3D%22120%22%20fill%3D%22hsl(20%2070%25%2092%25)%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L420%20420%20L760%20720%20L1050%20520%20L1600%20900%20Z%22%20fill%3D%22hsl(340%2038%25%2034%25)%22%20opacity%3D%220.85%22%2F%3E%3Cpath%20d%3D%22M0%20900%20L300%20640%20L640%20860%20L900%20700%20L1600%20900%20Z%22%20fill%3D%22hsl(340%2034%25%2024%25)%22%20opacity%3D%220.9%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22110%22%20font-family%3D%22sans-serif%22%20font-size%3D%2256%22%20fill%3D%22%23fff%22%20opacity%3D%220.9%22%3EInstituto%3C%2Ftext%3E%3C%2Fsvg%3E"
+  }
+}
