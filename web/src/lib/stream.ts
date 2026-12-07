@@ -1,23 +1,52 @@
 import { apiPrefix } from "@/lib/api.ts";
 import { ApiError, networkError, parseError } from "@/lib/errors.ts";
-import type { AskCitation, ChatMessage } from "@/lib/types.ts";
+import type {
+  Confirmation,
+  Failure,
+  Offer,
+  Outline,
+  PresentationEvent,
+  Run,
+  RunDone,
+  SlideEvent,
+  Step,
+} from "@/lib/types.ts";
 
-export type AskEvent =
-  | { event: "citation"; data: AskCitation }
-  | { event: "delta"; data: { text: string } }
-  | { event: "done"; data: Record<string, never> }
-  | { event: "error"; data: { error: string; code: string } };
+export type RunEvent =
+  | { event: "snapshot"; data: Run }
+  | { event: "text"; data: { text: string } }
+  | { event: "step"; data: Step }
+  | { event: "outline"; data: Outline }
+  | { event: "slide"; data: SlideEvent }
+  | { event: "presentation"; data: PresentationEvent }
+  | { event: "offer"; data: Offer }
+  | { event: "confirmation"; data: Confirmation }
+  | { event: "suggestions"; data: { items: string[] } }
+  | { event: "done"; data: RunDone }
+  | { event: "error"; data: Failure };
 
-const eventNames = ["citation", "delta", "done", "error"] as const;
+const eventNames = [
+  "snapshot",
+  "text",
+  "step",
+  "outline",
+  "slide",
+  "presentation",
+  "offer",
+  "confirmation",
+  "suggestions",
+  "done",
+  "error",
+] as const;
 
-export type SseParser = { feed: (chunk: string) => AskEvent[] };
+export type SseParser = { feed: (chunk: string) => RunEvent[] };
 
 export function createSseParser(): SseParser {
   let buffer = "";
   return {
     feed(chunk) {
       buffer += chunk.replaceAll("\r\n", "\n");
-      const events: AskEvent[] = [];
+      const events: RunEvent[] = [];
       let boundary = buffer.indexOf("\n\n");
       while (boundary !== -1) {
         const block = buffer.slice(0, boundary);
@@ -33,7 +62,7 @@ export function createSseParser(): SseParser {
   };
 }
 
-function parseBlock(block: string): AskEvent | undefined {
+function parseBlock(block: string): RunEvent | undefined {
   let name = "";
   const data: string[] = [];
   for (const line of block.split("\n")) {
@@ -46,22 +75,20 @@ function parseBlock(block: string): AskEvent | undefined {
   if (!eventNames.includes(name as (typeof eventNames)[number]) || data.length === 0) {
     return undefined;
   }
-  return { event: name, data: JSON.parse(data.join("\n")) } as AskEvent;
+  return { event: name, data: JSON.parse(data.join("\n")) } as RunEvent;
 }
 
-export type AskHandlers = {
-  onEvent: (event: AskEvent) => void;
+export type StreamHandlers = {
+  onEvent: (event: RunEvent) => void;
   signal: AbortSignal;
 };
 
-export async function ask(path: string, messages: ChatMessage[], handlers: AskHandlers): Promise<void> {
+export async function streamRun(path: string, handlers: StreamHandlers): Promise<void> {
   let response: Response;
   try {
     response = await globalThis.fetch(`${apiPrefix}${path}`, {
-      method: "POST",
       credentials: "include",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ messages }),
+      headers: { Accept: "text/event-stream" },
       signal: handlers.signal,
     });
   } catch (cause) {

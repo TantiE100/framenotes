@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/Button.tsx";
 import { TextField } from "@/components/Field.tsx";
@@ -9,75 +9,53 @@ import { type LoginValues, loginSchema, nextPath } from "@/features/auth/auth.mo
 import { ApiError } from "@/lib/errors.ts";
 
 export function Login() {
+  const login = useLogin();
   const navigate = useNavigate();
   const location = useLocation();
-  const login = useLogin();
-  const form = useForm<LoginValues>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
-  });
-  const { errors } = form.formState;
-
+  const form = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: "", password: "" } });
   const submit = form.handleSubmit(async (values) => {
     try {
       await login.mutateAsync(values);
       navigate(nextPath(location.search), { replace: true });
     } catch (error) {
-      if (error instanceof ApiError && (error.field === "email" || error.field === "password")) {
-        form.setError(error.field, { message: error.message });
+      if (error instanceof ApiError) {
+        form.setError(error.field === "email" || error.field === "password" ? error.field : "root", {
+          message: error.message,
+        });
       } else {
-        form.setError("root", { message: error instanceof Error ? error.message : "" });
+        throw error;
       }
     }
   });
-
   return (
-    <AuthFrame
-      title="Entra a tu biblioteca"
-      lead="Tus reuniones, con sus notas, siguen donde las dejaste."
-      footer={
-        <>
-          ¿Todavía no tienes cuenta? <Link to={`/signup${location.search}`}>Crea una</Link>
-        </>
-      }
-    >
-      <form className="auth-form" onSubmit={submit} noValidate>
-        <Controller
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <TextField
-              label="Correo"
-              type="email"
-              autoComplete="email"
-              name="email"
-              value={field.value}
-              onValueChange={field.onChange}
-              onBlur={field.onBlur}
-              error={errors.email?.message}
-            />
-          )}
+    <AuthFrame title="Entra a tus presentaciones" lead="Usa tu correo y tu contraseña.">
+      <form className="auth-fields" onSubmit={submit} noValidate>
+        <TextField
+          label="Correo"
+          type="email"
+          autoComplete="email"
+          error={form.formState.errors.email?.message}
+          {...form.register("email")}
         />
-        <Controller
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <TextField
-              label="Contraseña"
-              type="password"
-              autoComplete="current-password"
-              name="password"
-              value={field.value}
-              onValueChange={field.onChange}
-              onBlur={field.onBlur}
-              error={errors.password?.message ?? errors.root?.message}
-            />
-          )}
+        <TextField
+          label="Contraseña"
+          type="password"
+          autoComplete="current-password"
+          error={form.formState.errors.password?.message}
+          {...form.register("password")}
         />
-        <Button type="submit" variant="primary" className="auth-submit" disabled={login.isPending}>
-          {login.isPending ? "Entrando…" : "Entrar"}
+        {form.formState.errors.root?.message === undefined ? null : (
+          <p className="field-error" role="alert">
+            {form.formState.errors.root.message}
+          </p>
+        )}
+        <Button type="submit" variant="primary" disabled={login.isPending}>
+          Entrar
         </Button>
       </form>
+      <p className="auth-switch">
+        ¿Aún no tienes cuenta? <Link to={`/signup${location.search}`}>Crea una</Link>
+      </p>
     </AuthFrame>
   );
 }

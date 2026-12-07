@@ -108,7 +108,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The account of the session */
+        /**
+         * The account of the session
+         * @description Carries the favorite template, which the home suggests in the request box.
+         */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -127,7 +130,7 @@ export interface paths {
         };
         /**
          * The product limits the web checks before sending
-         * @description The limits of a recording and of a clip, so the web can say why a file or a range is rejected before uploading or rendering it. The API checks them again.
+         * @description The limits of files, slides, messages and preferences, and the icon catalog, so the web can say why something is rejected before sending it. The API checks them again.
          */
         get: operations["getLimits"];
         put?: never;
@@ -138,623 +141,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/meetings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The library, newest first
-         * @description The meetings of the account ordered by `recorded_at` from the newest, 30 per page.
-         */
-        get: operations["listMeetings"];
-        put?: never;
-        /**
-         * Upload a recording and create its meeting
-         * @description Streams a `multipart/form-data` body: `title` and `source` first, then the recording in `file`. The API saves it, reads it with ffprobe and, only if it is a valid recording within the limits of `GET /limits`, creates the meeting in `processing` and answers. A recording that is too long, of another format or unreadable answers `400 invalid_data` with `field: file` and no meeting is created. A cancelled upload leaves nothing behind. An empty `title` takes the file name without its extension.
-         */
-        post: operations["uploadMeeting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /** A meeting with its processing state */
-        get: operations["getMeeting"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete the meeting with everything it has
-         * @description Deletes the meeting, its files, transcript, scenes, notes, tasks with their follow-ups, clips and links. A meeting being processed can be deleted; its job stops at the next step.
-         */
-        delete: operations["deleteMeeting"];
-        options?: never;
-        head?: never;
-        /** Change the title */
-        patch: operations["updateMeeting"];
-        trace?: never;
-    };
-    "/meetings/{id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Retry the processing from the stage that failed
-         * @description Only for a meeting in `failed` (`can.retry`); otherwise 409 meeting_not_failed.
-         */
-        post: operations["retryMeeting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/media": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The normalized recording, with ranges
-         * @description An MP4 with H.264 video and AAC audio, or AAC audio only. It exists once `prepare` is done; before that, 404 media_missing.
-         */
-        get: operations["getMeetingMedia"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/poster": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The poster of a video meeting
-         * @description A JPEG frame of 640 px wide at 10 percent of the duration. A meeting without video answers 404 media_missing.
-         */
-        get: operations["getMeetingPoster"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/subtitles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /** WebVTT subtitles built from the current transcript */
-        get: operations["getMeetingSubtitles"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/transcript": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The segments in order, with their words
-         * @description Empty until `transcribe` is done, and empty for good in a meeting without speech.
-         */
-        get: operations["getTranscript"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/segments/{segmentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                segmentId: components["parameters"]["SegmentId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Correct the text of a segment or assign it to another speaker
-         * @description Sends `text`, `speaker_id` or both. A new text keeps the times of the words that did not change and spreads the times of the new words over the gap they replace, so the segment stays in sync with the video. A text change marks the notes as stale (`notes_stale`). Allowed when `can.edit_transcript`; otherwise 409 transcript_not_ready.
-         */
-        patch: operations["updateSegment"];
-        trace?: never;
-    };
-    "/meetings/{id}/speakers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /** The speakers with their pending name suggestions */
-        get: operations["listSpeakers"];
-        put?: never;
-        /**
-         * Add a speaker the separation missed
-         * @description Creates the next «Hablante N», with no segments, so a segment can be assigned to it. Allowed when `can.edit_transcript`.
-         */
-        post: operations["createSpeaker"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/speakers/{speakerId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                speakerId: components["parameters"]["SpeakerId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Name a speaker, or go back to «Hablante N» with null
-         * @description The new name shows everywhere in the meeting at once (transcript, notes, tasks and new Ask answers), because the API renders names on every read.
-         */
-        patch: operations["renameSpeaker"];
-        trace?: never;
-    };
-    "/meetings/{id}/speakers/{speakerId}/suggestions/{suggestionId}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                speakerId: components["parameters"]["SpeakerId"];
-                suggestionId: components["parameters"]["SuggestionId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Accept a name suggestion
-         * @description Names the speaker with the suggestion and removes its other pending suggestions.
-         */
-        post: operations["acceptSuggestion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/speakers/{speakerId}/suggestions/{suggestionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                speakerId: components["parameters"]["SpeakerId"];
-                suggestionId: components["parameters"]["SuggestionId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Dismiss a name suggestion
-         * @description The suggestion disappears and the same name is not suggested again for this speaker when the notes are regenerated.
-         */
-        delete: operations["dismissSuggestion"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/scenes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The scenes in order
-         * @description Empty in a meeting without video and until `scenes` starts describing. `description` and `visible_text` are null while the scene waits for its description.
-         */
-        get: operations["listScenes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/scenes/{sceneId}/image": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                sceneId: components["parameters"]["SceneId"];
-            };
-            cookie?: never;
-        };
-        /** The frame of the scene, up to 1280 px wide */
-        get: operations["getSceneImage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/scenes/{sceneId}/thumbnail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                sceneId: components["parameters"]["SceneId"];
-            };
-            cookie?: never;
-        };
-        /** The frame of the scene, 320 px wide */
-        get: operations["getSceneThumbnail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Summary, chapters, decisions and tasks
-         * @description Before the notes exist, `summary` and `generated_at` are null and the lists are empty. Empty `decisions` or `tasks` with a non-null `generated_at` means the meeting had none. Tasks carry the follow-ups that later meetings recorded about them.
-         */
-        get: operations["getNotes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/notes/regenerate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Write the notes again from the current transcript
-         * @description Replaces the summary, chapters, decisions, open tasks and pending suggestions; tasks already marked done stay. Allowed when `can.regenerate_notes`: the meeting is not processing (409 meeting_processing) and has speech (409 notes_unavailable).
-         */
-        post: operations["regenerateNotes"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Turn the link of the meeting on or off
-         * @description Turning it on when it is off creates a new token, so a link turned off never works again; turning it on when it is already on keeps the same token. The link is `/s/{share_token}` in the web.
-         */
-        put: operations["shareMeeting"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask about this meeting
-         * @description Answers with Server-Sent Events, citing moments of this meeting. See «Preguntar» in the description of the API. A meeting without transcript and without described scenes answers 409 transcript_not_ready.
-         */
-        post: operations["askMeeting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/clips": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        /** The clips of the meeting, newest first */
-        get: operations["listClips"];
-        put?: never;
-        /**
-         * Create a clip from a range of words
-         * @description The range goes from the start of the word `start` to the end of the word `end`, both in the transcript, and lasts from 5 seconds to 3 minutes (`invalid_data` otherwise, with the reason). The clip renders in the background with the subtitles burned in and the aspect ratio of the recording; poll `GET /meetings/{id}/clips/{clipId}` until it is `ready` or `failed`. Allowed when `can.create_clip`.
-         */
-        post: operations["createClip"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/clips/{clipId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
-            };
-            cookie?: never;
-        };
-        /** A clip with its state */
-        get: operations["getClip"];
-        put?: never;
-        post?: never;
-        /** Delete a clip, its file and its link */
-        delete: operations["deleteClip"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/clips/{clipId}/video": {
-        parameters: {
-            query?: {
-                /** @description With true, the response carries `Content-Disposition attachment` with the title of the clip as the file name */
-                download?: components["parameters"]["Download"];
-            };
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The MP4 of a ready clip, with ranges
-         * @description Before the clip is ready, 409 clip_not_ready.
-         */
-        get: operations["getClipVideo"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/meetings/{id}/clips/{clipId}/share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Turn the link of the clip on or off
-         * @description Same rules as the link of a meeting. The link is `/c/{share_token}` in the web. A clip that is not ready cannot be shared (409 clip_not_ready).
-         */
-        put: operations["shareClip"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The tasks of all the meetings of the account
-         * @description Open tasks come all, ordered by owner label and then by the date of their meeting, newest first. Done tasks come the 100 marked most recently. The filters combine.
-         */
-        get: operations["listTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tasks/filters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The owners and meetings that have open tasks */
-        get: operations["getTaskFilters"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/tasks/{taskId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                taskId: components["parameters"]["TaskId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Mark a task as done or open it again
-         * @description Only the user changes the state of a task; a follow-up never does.
-         */
-        patch: operations["updateTask"];
-        trace?: never;
-    };
-    "/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Find a text in every transcript and on every screen of the library
-         * @description Matches `q` as a substring without distinguishing case or accents, in the segments («speech») and in the descriptions and visible text of the scenes («screen»). Results come from the newest meeting to the oldest and, inside a meeting, in time order; 30 per page.
-         */
-        get: operations["searchLibrary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ask": {
+    "/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -764,17 +151,36 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask about the whole library
-         * @description Answers with Server-Sent Events, citing moments of any meeting of the account. See «Preguntar» in the description of the API.
+         * Upload a file and read it for its preview
+         * @description The kind comes from the extension and the content: PDF, DOCX, Markdown and text are `source`; CSV, TSV and XLSX are `dataset`; PNG, JPEG and WebP are `image`; PPTX is `template`. Each kind has its size limit (`GET /limits`). The API reads the file before answering, so an unreadable source or a table without a header is rejected here. The upload expires in 24 hours if it is not attached. Limit: 60 per hour per user.
          */
-        post: operations["askLibrary"];
+        post: operations["createUpload"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/ask/suggestions": {
+    "/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: components["parameters"]["UploadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Discard an upload that was not attached */
+        delete: operations["deleteUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations": {
         parameters: {
             query?: never;
             header?: never;
@@ -782,71 +188,89 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Suggested questions for an empty library conversation
-         * @description One suggested question of each of the three most recent meetings with notes.
+         * The presentations of the account, newest first
+         * @description Ordered by `updated_at` from the newest, 30 per page. With `q`, only those whose title or slide text contains every word, without distinguishing case or accents.
          */
-        get: operations["getAskSuggestions"];
+        get: operations["listPresentations"];
         put?: never;
-        post?: never;
+        /**
+         * Create a presentation from a request and start generating it
+         * @description Creates the presentation with an empty cover, attaches each upload (sources and datasets; images go to the presentation's images) and starts a `generate` run. The answer carries the presentation and its active run; the web opens the editor and connects to the run events. Uploads of kind `template` are rejected with `upload_kind`. Limits per kind as in `GET /limits`; the run counts for the limit of 30 runs per hour.
+         */
+        post: operations["createPresentation"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}": {
+    "/presentations/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
-        /** The meeting of a share link */
-        get: operations["getSharedMeeting"];
+        /**
+         * A presentation with its slides
+         * @description Carries `can`, the active run (running or awaiting confirmation) and the labels of undo and redo.
+         */
+        get: operations["getPresentation"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a presentation with everything in it
+         * @description Deletes its slides, history, sources, datasets, images, conversation, exports and share link. With an active run, `409 agent_running`.
+         */
+        delete: operations["deletePresentation"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rename a presentation */
+        patch: operations["renamePresentation"];
         trace?: never;
     };
-    "/shared/meetings/{token}/media": {
+    "/presentations/{id}/duplicate": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
-        /** The recording of a shared meeting, with ranges */
-        get: operations["getSharedMeetingMedia"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Copy a presentation
+         * @description Copies the slides, theme, sources, datasets and images with the title «Copia de …». The history, the conversation and the share link start empty.
+         */
+        post: operations["duplicatePresentation"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/poster": {
+    "/presentations/{id}/template": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
-        /** The poster of a shared meeting */
-        get: operations["getSharedMeetingPoster"];
-        put?: never;
+        get?: never;
+        /**
+         * Change the template of a presentation
+         * @description Copies the theme of the template into the presentation (and its logo into the presentation's images) and keeps every slide's content and layout. One revision.
+         */
+        put: operations["applyTemplate"];
         post?: never;
         delete?: never;
         options?: never;
@@ -854,39 +278,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/subtitles": {
+    "/presentations/{id}/template-copy": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
-        /** WebVTT subtitles of a shared meeting */
-        get: operations["getSharedMeetingSubtitles"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Save the design of a presentation as an own template
+         * @description Copies the theme and the logo, without slides. More than 20 own templates is `409 template_limit`.
+         */
+        post: operations["saveAsTemplate"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/transcript": {
+    "/presentations/{id}/share": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
-        /** The transcript of a shared meeting */
-        get: operations["getSharedTranscript"];
-        put?: never;
+        get?: never;
+        /**
+         * Turn the share link on or off
+         * @description Turning it on when it is off creates a new token, so a previous link stops working. Turning it on when it is on keeps the token. The web builds the link as `/s/{token}`.
+         */
+        put: operations["setShare"];
         post?: never;
         delete?: never;
         options?: never;
@@ -894,80 +324,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/speakers": {
+    "/presentations/{id}/slides/{slideId}/edits": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                slideId: components["parameters"]["SlideId"];
             };
             cookie?: never;
         };
-        /** The speakers of a shared meeting, without suggestions */
-        get: operations["listSharedSpeakers"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Apply the user's edits to a slide
+         * @description All edits apply in one transaction or none does. One revision with author `user`; consecutive edits of the same element within 60 s merge into the previous revision. `set_layout` moves the elements to the slots of the new layout; an element without a slot stays in the slide and the layout shows it in its free area. `set_chart` validates the query against the columns of the table and recalculates `data`. A text that does not fit shrinks down to 75 % and then gets a `text_overflow` review.
+         */
+        post: operations["editSlide"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/scenes": {
+    "/presentations/{id}/slides/{slideId}/duplicate": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                slideId: components["parameters"]["SlideId"];
             };
             cookie?: never;
         };
-        /** The scenes of a shared meeting */
-        get: operations["listSharedScenes"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Duplicate a slide right after it
+         * @description With 40 slides, `409 slide_limit`.
+         */
+        post: operations["duplicateSlide"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/scenes/{sceneId}/image": {
+    "/presentations/{id}/slides/{slideId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-                sceneId: components["parameters"]["SceneId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                slideId: components["parameters"]["SlideId"];
             };
             cookie?: never;
         };
-        /** The frame of a scene of a shared meeting */
-        get: operations["getSharedSceneImage"];
+        get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a slide
+         * @description The revision goes as `?revision=`. The only slide cannot be deleted (`409 last_slide`).
+         */
+        delete: operations["deleteSlide"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/scenes/{sceneId}/thumbnail": {
+    "/presentations/{id}/slides/order": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-                sceneId: components["parameters"]["SceneId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
-        /** The thumbnail of a scene of a shared meeting */
-        get: operations["getSharedSceneThumbnail"];
+        get?: never;
+        /**
+         * Set the order of the slides
+         * @description `slide_ids` has every slide of the presentation exactly once, in the new order.
+         */
+        put: operations["reorderSlides"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The history, newest first
+         * @description 50 per page. Undone revisions come with `undone_at` until a new change discards them.
+         */
+        get: operations["listRevisions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -976,7 +442,776 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shared/meetings/{token}/notes": {
+    "/presentations/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the last change
+         * @description Without changes to undo, `409 nothing_to_undo`.
+         */
+        post: operations["undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo the last undone change
+         * @description Without undone changes, `409 nothing_to_redo`.
+         */
+        post: operations["redo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/revisions/{revisionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                revisionId: components["parameters"]["RevisionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back to the state right after a revision
+         * @description Saves that state as a new revision; nothing is deleted.
+         */
+        post: operations["restoreRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/revisions/{revisionId}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                revisionId: components["parameters"]["RevisionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo only what one revision changed
+         * @description It is the «Deshacer» of an agent answer. If a later revision that is not undone touched the same slides, `409 revision_conflict` and the web offers the history.
+         */
+        post: operations["revertRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The conversation, oldest first
+         * @description 100 messages per page; `next_cursor` asks for older ones. Each assistant message carries its run.
+         */
+        get: operations["listMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a request to the agent
+         * @description Saves the user message, attaches the uploads (a table pasted in the chat arrives as an upload) and starts a `chat` run in `running`. With a selected element, the agent applies the request there. Another active run in the presentation is `409 agent_running`; a run awaiting confirmation is closed as completed when a new request arrives. Limit: 30 runs per hour per user.
+         */
+        post: operations["startRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The state of a run
+         * @description The same as the `snapshot` event, for a web that does not keep the stream open.
+         */
+        get: operations["getRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/runs/{runId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The events of a run as Server-Sent Events
+         * @description See «Agente en streaming» in the description of the API.
+         */
+        get: operations["streamRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a run
+         * @description Keeps every slide already saved; the run ends as `cancelled`. A run that is not running is `409 run_not_active`.
+         */
+        post: operations["cancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a failed or cancelled run
+         * @description Starts a new run with the same request over the current presentation; in a generation, it gets the outline and creates only the missing slides. Only the last run of the presentation can be retried, and only if it is `failed` or `cancelled` (`409 run_not_retryable`).
+         */
+        post: operations["retryRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/runs/{runId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the change a run described
+         * @description Starts a new run that applies the change without the limit of slides changed without confirmation. Only a run in `awaiting_confirmation` (`409 run_not_awaiting`).
+         */
+        post: operations["confirmRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/offers/{offerId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remember an offered preference
+         * @description Saves the preference with the exact text of the offer. An offer already decided is `409 offer_decided`; 50 preferences, `409 preference_limit`; the same text as a saved one, `409 preference_duplicate`.
+         */
+        post: operations["acceptOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/offers/{offerId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Do not remember an offered preference */
+        post: operations["dismissOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        /** The sources of a presentation */
+        get: operations["listSources"];
+        put?: never;
+        /**
+         * Attach an uploaded document as a source
+         * @description The source starts in `processing` while its one-line summary is written; the web asks `GET /presentations/{id}/sources` every 2 seconds while one is processing. An eleventh source is `409 source_limit`; an upload of another kind, `409 upload_kind`.
+         */
+        post: operations["attachSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a source
+         * @description The agent stops using it and every slide that cites it gets a `source_removed` review, in one revision with author `system`. The web asks for the presentation again.
+         */
+        delete: operations["removeSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The tables of a presentation
+         * @description Each with its columns, first rows, findings and the elements that use it. While a table has findings in `pending`, the web asks again every 2 seconds.
+         */
+        get: operations["listDatasets"];
+        put?: never;
+        /**
+         * Attach an uploaded table
+         * @description Loads the chosen sheet (or the suggested one) and starts looking for findings. A sixth table is `409 dataset_limit`.
+         */
+        post: operations["attachDataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/datasets/{datasetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a table
+         * @description Charts, tables and figures that use it keep their last values and get a `dataset_removed` review, in one revision with author `system`.
+         */
+        delete: operations["removeDataset"];
+        options?: never;
+        head?: never;
+        /**
+         * Choose another sheet or correct column types
+         * @description Reads the original again. Another sheet replaces the rows and columns like a replacement (see `PUT .../file`). A corrected type leaves empty each value it cannot read and says how many in `empty_count`; a column used as a date or a number by a chart cannot change to text (`409 column_type`). Recalculates the charts, tables and figures that use the table in one revision with author `system`.
+         */
+        patch: operations["updateDataset"];
+        trace?: never;
+    };
+    "/presentations/{id}/datasets/{datasetId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a table with a new version and recalculate
+         * @description Matches columns by key. Every chart, table and figure that uses the table is recalculated in one revision with author `system`; those that use a missing column keep their last values and are listed in `needs_review`. The findings are looked for again.
+         */
+        put: operations["replaceDataset"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/datasets/{datasetId}/findings/{findingId}/slide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+                /** @description Key of the finding inside its table, like h2 */
+                findingId: components["parameters"]["FindingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a finding into a slide
+         * @description Creates, without AI, a `stat` slide with the finding's figure or a `chart` slide with its query, at `position` or at the end. One revision with author `user`.
+         */
+        post: operations["findingToSlide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        /** The images of a presentation, including the logo of its theme */
+        get: operations["listImages"];
+        put?: never;
+        /**
+         * Attach an uploaded image
+         * @description A thirty-first image is `409 image_limit`.
+         */
+        post: operations["attachImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/images/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The file of an image
+         * @description Carries `Cache-Control private, max-age=31536000, immutable`; an image never changes under its id.
+         */
+        get: operations["getImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a PDF or a PPTX of the current revision
+         * @description The export is rendered in the background; the web asks `GET .../exports/{exportId}` every second until it is `ready` or `failed`, while the user keeps editing. Limit 30 per hour per user.
+         */
+        post: operations["createExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/exports/{exportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        /** The state of an export */
+        get: operations["getExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/presentations/{id}/exports/{exportId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the exported file
+         * @description Carries `Content-Disposition attachment` with the title of the presentation as the file name. Not ready yet is `409 export_not_ready`; after 24 hours, `409 export_expired`.
+         */
+        get: operations["downloadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The included templates and the own ones
+         * @description The five included first, in a fixed order, then the own ones from the newest.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        /**
+         * Create a template from an uploaded PPTX
+         * @description Takes the colors, fonts and logo of the PPTX and answers with the report of what was taken and what was replaced. A twenty-first own template is `409 template_limit`.
+         */
+        post: operations["importTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /** A template */
+        get: operations["getTemplate"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an own template
+         * @description The presentations that use it keep their theme and logo and are left without a template. If it was the favorite, the account is left without one. An included template is `409 builtin_template`.
+         */
+        delete: operations["deleteTemplate"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename an own template
+         * @description An included template is `409 builtin_template`. The presentations that use it do not change.
+         */
+        patch: operations["renameTemplate"];
+        trace?: never;
+    };
+    "/templates/{templateId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The logo of a template
+         * @description A template without a logo is `404 asset_not_found`.
+         */
+        get: operations["getTemplateLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The preferences of the account
+         * @description Ordered by category and then from the newest. The favorite template is in `GET /auth/me`.
+         */
+        get: operations["listPreferences"];
+        put?: never;
+        /**
+         * Add a preference
+         * @description Rules from the next agent answer. 50 preferences is `409 preference_limit`; the same text as a saved one (without case or accents), `409 preference_duplicate`.
+         */
+        post: operations["createPreference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preferences/{preferenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preferenceId: components["parameters"]["PreferenceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a preference */
+        delete: operations["deletePreference"];
+        options?: never;
+        head?: never;
+        /** Change a preference */
+        patch: operations["updatePreference"];
+        trace?: never;
+    };
+    "/preferences/favorite-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the favorite template, or none */
+        put: operations["setFavoriteTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/examples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The example presentations */
+        get: operations["listExamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/examples/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: components["parameters"]["ExampleKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * An example presentation, to look at it
+         * @description Its images are inline as data URLs in `images`, keyed by asset id.
+         */
+        get: operations["getExample"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/examples/{key}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: components["parameters"]["ExampleKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy an example presentation into the account
+         * @description Copies its slides, theme, sources, tables and images. The history starts with one revision with author `system`.
+         */
+        post: operations["copyExample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shared/{token}": {
         parameters: {
             query?: never;
             header?: never;
@@ -987,10 +1222,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The notes of a shared meeting
-         * @description The tasks come without follow-ups, because those point to other meetings of the owner.
+         * The shared presentation, as the guest sees it
+         * @description Only the slides and the theme, always the current version. No notes, citations, formulas, sources, tables, conversation or history.
          */
-        get: operations["getSharedNotes"];
+        get: operations["getShared"];
         put?: never;
         post?: never;
         delete?: never;
@@ -999,41 +1234,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shared/clips/{token}": {
+    "/shared/{token}/images/{assetId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description The secret part of a share link, 32 random bytes in base64url */
                 token: components["parameters"]["ShareToken"];
+                assetId: components["parameters"]["AssetId"];
             };
             cookie?: never;
         };
-        /** The clip of a share link */
-        get: operations["getSharedClip"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/shared/clips/{token}/video": {
-        parameters: {
-            query?: {
-                /** @description With true, the response carries `Content-Disposition attachment` with the title of the clip as the file name */
-                download?: components["parameters"]["Download"];
-            };
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        /** The MP4 of a shared clip, with ranges */
-        get: operations["getSharedClipVideo"];
+        /** An image or the logo of the shared presentation */
+        get: operations["getSharedImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1055,11 +1268,17 @@ export interface components {
             error: string;
             /** @description The request property the error is about, when it is about one */
             field?: string;
-            /**
-             * @description A stable code for the web to decide what to do
-             * @enum {string}
-             */
-            code: "invalid_data" | "body_type" | "method_not_allowed" | "invalid_session" | "invalid_credentials" | "cross_origin" | "not_found" | "meeting_not_found" | "share_link_invalid" | "segment_not_found" | "speaker_not_found" | "suggestion_not_found" | "scene_not_found" | "task_not_found" | "clip_not_found" | "media_missing" | "email_taken" | "meeting_processing" | "meeting_not_failed" | "transcript_not_ready" | "notes_unavailable" | "clip_not_ready" | "rate_limited" | "ai_unavailable" | "unavailable" | "internal_error";
+            code: components["schemas"]["ErrorCode"];
+        };
+        /**
+         * @description A stable code for the web to decide what to do. The last six only come in the `error` event or in `failure`.
+         * @enum {string}
+         */
+        ErrorCode: "invalid_data" | "body_type" | "method_not_allowed" | "unsupported_file" | "unreadable_file" | "too_many_rows" | "invalid_session" | "invalid_credentials" | "cross_origin" | "not_found" | "presentation_not_found" | "slide_not_found" | "element_not_found" | "revision_not_found" | "run_not_found" | "offer_not_found" | "source_not_found" | "dataset_not_found" | "finding_not_found" | "asset_not_found" | "export_not_found" | "template_not_found" | "preference_not_found" | "upload_not_found" | "example_not_found" | "share_link_invalid" | "email_taken" | "revision_conflict" | "agent_running" | "nothing_to_undo" | "nothing_to_redo" | "last_slide" | "slide_limit" | "source_limit" | "dataset_limit" | "image_limit" | "template_limit" | "preference_limit" | "preference_duplicate" | "run_not_active" | "run_not_retryable" | "run_not_awaiting" | "offer_decided" | "export_not_ready" | "export_expired" | "builtin_template" | "upload_kind" | "column_type" | "file_too_large" | "rate_limited" | "ai_unavailable" | "render_unavailable" | "unavailable" | "internal_error" | "ai_refused" | "ai_invalid_output" | "run_timeout" | "server_restarted" | "source_empty" | "render_failed";
+        /** @description Why something failed, ready to show */
+        Failure: {
+            error: string;
+            code: components["schemas"]["ErrorCode"];
         };
         /** @description Send it as `before` to get the next page; null on the last page */
         Cursor: string | null;
@@ -1068,6 +1287,11 @@ export interface components {
             id: number;
             name: string;
             email: string;
+            /**
+             * Format: int64
+             * @description The template the home suggests; null without one
+             */
+            favorite_template_id: number | null;
         };
         SignupInput: {
             name: string;
@@ -1079,440 +1303,1049 @@ export interface components {
             email: string;
             password: string;
         };
+        FileLimits: {
+            /** @description Per presentation; for templates, per account */
+            max_count: number;
+            /** Format: int64 */
+            max_bytes: number;
+            extensions: string[];
+        };
         Limits: {
-            recording: {
+            sources: components["schemas"]["FileLimits"];
+            datasets: {
+                max_count: number;
                 /** Format: int64 */
                 max_bytes: number;
-                /** Format: int64 */
-                max_duration_ms: number;
+                max_rows: number;
                 extensions: string[];
-                media_types: string[];
             };
-            clip: {
-                /** Format: int64 */
-                min_duration_ms: number;
-                /** Format: int64 */
-                max_duration_ms: number;
+            images: components["schemas"]["FileLimits"];
+            templates: components["schemas"]["FileLimits"];
+            slides: {
+                min: number;
+                max: number;
             };
+            message: {
+                max_length: number;
+            };
+            preferences: {
+                max_count: number;
+                min_length: number;
+                max_length: number;
+            };
+            /** @description Existing slides the agent can change or delete in one answer without asking for confirmation */
+            unconfirmed_slide_changes: number;
+            /** @description The names of the icon catalog (Lucide) that an `icon` element accepts */
+            icons: string[];
         };
         UploadInput: {
-            /** @description Empty or missing takes the file name without its extension */
-            title?: string;
-            source: components["schemas"]["Source"];
             /**
              * Format: binary
-             * @description MP4, MOV, WebM, MP3, M4A or WAV, up to 2 GB and 60 minutes
+             * @description PDF, DOCX, MD, TXT, CSV, TSV, XLSX, PNG, JPEG, WebP or PPTX, up to the limit of its kind
              */
             file: string;
         };
-        /**
-         * @description How the recording was made; screen and camera come from the recorder of the web
-         * @enum {string}
-         */
-        Source: "upload" | "screen" | "camera";
-        MeetingInput: {
-            title: string;
-        };
         /** @enum {string} */
-        MeetingStatus: "processing" | "ready" | "failed";
-        /** @enum {string} */
-        Stage: "prepare" | "diarize" | "transcribe" | "scenes" | "notes";
-        /** @enum {string} */
-        StageState: "pending" | "running" | "done" | "skipped" | "failed";
-        StageProgress: {
-            name: components["schemas"]["Stage"];
-            state: components["schemas"]["StageState"];
-        };
-        Failure: {
-            stage: components["schemas"]["Stage"];
-            /** @description Why it failed, in Spanish and ready to show */
-            message: string;
-        };
-        SpeakerChip: {
-            /** Format: int64 */
-            id: number;
-            /** @description Picks the color of the speaker in the web */
-            number: number;
-            /** @description The name, or «Hablante N» while it has none */
-            label: string;
-        };
-        MeetingRef: {
-            /** Format: int64 */
-            id: number;
-            title: string;
-            /** Format: date-time */
-            recorded_at: string;
-        };
-        MeetingSummary: {
-            /** Format: int64 */
-            id: number;
-            title: string;
-            /**
-             * Format: date-time
-             * @description The creation date written in the file, or the upload time when it has none
-             */
-            recorded_at: string;
-            /** Format: int64 */
-            duration_ms: number;
-            /** @description With true the poster exists once `prepare` is done */
-            has_video: boolean;
-            status: components["schemas"]["MeetingStatus"];
-            /** @description The stage running or the one that failed; null when ready */
-            stage: components["schemas"]["Stage"] | null;
-            speakers: components["schemas"]["SpeakerChip"][];
-        };
-        MeetingCan: {
-            retry: boolean;
-            regenerate_notes: boolean;
-            edit_transcript: boolean;
-            create_clip: boolean;
-        };
-        Meeting: {
-            /** Format: int64 */
-            id: number;
-            title: string;
-            /** Format: date-time */
-            recorded_at: string;
-            /** Format: date-time */
-            created_at: string;
-            source: components["schemas"]["Source"];
-            /** Format: int64 */
-            duration_ms: number;
-            has_video: boolean;
-            /** @description Of the normalized video, already rotated; null without video */
-            width: number | null;
-            height: number | null;
-            /** @description Null until `diarize` or `transcribe` decide; false shows «No se detectó voz en esta grabación» */
-            has_speech: boolean | null;
-            status: components["schemas"]["MeetingStatus"];
-            stage: components["schemas"]["Stage"] | null;
-            stages: components["schemas"]["StageProgress"][];
-            failure: components["schemas"]["Failure"] | null;
-            /** @description 1000 peaks between 0 and 1, empty until `prepare` is done; flat without audio */
-            waveform: number[];
-            speakers: components["schemas"]["SpeakerChip"][];
-            /** @description The transcript changed after the notes were written */
-            notes_stale: boolean;
-            suggested_questions: string[];
-            /** @description The token of the link of the meeting, null when it is off */
-            share_token: string | null;
-            can: components["schemas"]["MeetingCan"];
-        };
-        /** @description Only a ready meeting can be opened by its link; one processing or failed answers share_link_invalid */
-        SharedMeeting: {
-            title: string;
-            /** Format: date-time */
-            recorded_at: string;
-            /** Format: int64 */
-            duration_ms: number;
-            has_video: boolean;
-            width: number | null;
-            height: number | null;
-            has_speech: boolean;
-            waveform: number[];
-            speakers: components["schemas"]["SpeakerChip"][];
-        };
-        Word: {
-            /** @description The word with its punctuation, as written in `text` */
-            text: string;
-            /** Format: int64 */
-            start_ms: number;
-            /** Format: int64 */
-            end_ms: number;
-        };
-        Segment: {
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            speaker_id: number;
-            /** Format: int64 */
-            start_ms: number;
-            /** Format: int64 */
-            end_ms: number;
-            /** @description The words joined by single spaces */
-            text: string;
-            /** @description The user corrected the text */
-            edited: boolean;
-            words: components["schemas"]["Word"][];
-        };
-        SegmentInput: {
-            text?: string;
-            /** Format: int64 */
-            speaker_id?: number;
-        };
-        Speaker: {
-            /** Format: int64 */
-            id: number;
-            number: number;
-            /** @description The name the user gave, null while it has none */
-            name: string | null;
-            /** @description The name, or «Hablante N» */
-            label: string;
-            segment_count: number;
-        };
-        SpeakerDetail: {
-            /** Format: int64 */
-            id: number;
-            number: number;
-            name: string | null;
-            label: string;
-            segment_count: number;
-            suggestions: components["schemas"]["Suggestion"][];
-        };
-        Suggestion: {
-            /** Format: int64 */
-            id: number;
+        UploadKind: "source" | "dataset" | "image" | "template";
+        SheetPreview: {
             name: string;
-            /**
-             * Format: int64
-             * @description The moment the person introduced themselves
-             */
-            at_ms: number;
-            /** Format: int64 */
-            segment_id: number;
+            /** @description Rows below the detected header */
+            rows: number;
+            columns: number;
         };
-        SpeakerInput: {
-            name: string | null;
-        };
-        Scene: {
+        Upload: {
             /** Format: int64 */
             id: number;
+            kind: components["schemas"]["UploadKind"];
+            name: string;
+            media_type: string;
             /** Format: int64 */
-            start_ms: number;
-            /** @description What the frame shows, written by the AI */
-            description: string | null;
-            /** @description The legible text of the frame, line by line; empty when there is none */
-            visible_text: string | null;
+            byte_size: number;
+            /** @description Pages of a PDF or of a DOCX saved by Word; null otherwise */
+            pages: number | null;
+            /** @description The sheets of a table (one for CSV and TSV); null for other kinds */
+            sheets: components["schemas"]["SheetPreview"][] | null;
+            /** @description The first sheet with at least 2 rows */
+            suggested_sheet: string | null;
+            width: number | null;
+            height: number | null;
+            /** Format: date-time */
+            expires_at: string;
         };
-        Chapter: {
+        UploadRef: {
             /** Format: int64 */
-            id: number;
+            upload_id: number;
+            /** @description For a table, the sheet to use; null takes the suggested one. Ignored for other kinds. */
+            sheet: string | null;
+        };
+        PresentationInput: {
+            prompt: string;
+            /** Format: int64 */
+            template_id: number;
+            uploads: components["schemas"]["UploadRef"][];
+        };
+        PresentationPatch: {
             title: string;
-            summary: string;
             /** Format: int64 */
-            start_ms: number;
+            revision: number;
+        };
+        RevisionInput: {
             /**
              * Format: int64
-             * @description The scene for the thumbnail; null without video
+             * @description The revision of the presentation the web has
              */
-            scene_id: number | null;
+            revision: number;
         };
-        Decision: {
+        TemplateChoice: {
             /** Format: int64 */
-            id: number;
-            text: string;
-            /**
-             * Format: int64
-             * @description The start of the segment that backs it, or of its scene when it was only on screen
-             */
-            at_ms: number;
+            template_id: number;
             /** Format: int64 */
-            segment_id: number | null;
-            /** Format: int64 */
-            scene_id: number | null;
-        };
-        TaskOwner: {
-            /** @description Groups the tasks of the same person across meetings; send it as `owner` to filter */
-            key: string;
-            label: string;
-            /**
-             * Format: int64
-             * @description When the owner is a speaker of the meeting of the task
-             */
-            speaker_id: number | null;
-        };
-        FollowUp: {
-            /** Format: int64 */
-            id: number;
-            /**
-             * @description What the later meeting said; it never changes the task
-             * @enum {string}
-             */
-            status: "progressed" | "done" | "blocked";
-            /** @description The words of the transcript that mention the task */
-            quote: string;
-            /** Format: int64 */
-            at_ms: number;
-            /** Format: int64 */
-            segment_id: number;
-            meeting: components["schemas"]["MeetingRef"];
-        };
-        Task: {
-            /** Format: int64 */
-            id: number;
-            text: string;
-            owner: components["schemas"]["TaskOwner"] | null;
-            /**
-             * Format: date
-             * @description The date when the meeting said one that can be placed in the calendar
-             */
-            due_on: string | null;
-            /** @description The date as it was said («para el viernes») */
-            due_text: string | null;
-            /** Format: int64 */
-            at_ms: number;
-            /** Format: int64 */
-            segment_id: number | null;
-            /** Format: int64 */
-            scene_id: number | null;
-            done: boolean;
-            /** Format: date-time */
-            done_at: string | null;
-            meeting: components["schemas"]["MeetingRef"];
-            follow_ups: components["schemas"]["FollowUp"][];
-        };
-        SharedTask: {
-            /** Format: int64 */
-            id: number;
-            text: string;
-            owner: components["schemas"]["TaskOwner"] | null;
-            /** Format: date */
-            due_on: string | null;
-            due_text: string | null;
-            /** Format: int64 */
-            at_ms: number;
-            /** Format: int64 */
-            segment_id: number | null;
-            /** Format: int64 */
-            scene_id: number | null;
-            done: boolean;
-        };
-        TaskInput: {
-            done: boolean;
-        };
-        TaskFilters: {
-            owners: {
-                key: string;
-                label: string;
-                open_count: number;
-            }[];
-            meetings: {
-                /** Format: int64 */
-                id: number;
-                title: string;
-                /** Format: date-time */
-                recorded_at: string;
-                open_count: number;
-            }[];
-        };
-        Notes: {
-            summary: string | null;
-            /** Format: date-time */
-            generated_at: string | null;
-            /** @description The transcript changed after `generated_at` */
-            stale: boolean;
-            chapters: components["schemas"]["Chapter"][];
-            decisions: components["schemas"]["Decision"][];
-            tasks: components["schemas"]["Task"][];
-        };
-        SharedNotes: {
-            summary: string | null;
-            /** Format: date-time */
-            generated_at: string | null;
-            chapters: components["schemas"]["Chapter"][];
-            decisions: components["schemas"]["Decision"][];
-            tasks: components["schemas"]["SharedTask"][];
+            revision: number;
         };
         ShareInput: {
             enabled: boolean;
         };
-        Highlight: {
-            start: number;
-            end: number;
+        Share: {
+            enabled: boolean;
+            /** @description null when the link is off */
+            token: string | null;
         };
-        SearchHit: {
-            /**
-             * @description speech is a segment; screen is a scene, shown under «En pantalla» with its thumbnail
-             * @enum {string}
-             */
-            kind: "speech" | "screen";
-            meeting: components["schemas"]["MeetingRef"];
+        /** @description What the user can do now; the web shows or disables each action with this */
+        Can: {
+            /** @description false while the agent is working */
+            edit: boolean;
+            undo: boolean;
+            redo: boolean;
+            start_run: boolean;
+            export: boolean;
+        };
+        TemplateRef: {
             /** Format: int64 */
-            at_ms: number;
-            /** Format: int64 */
-            segment_id: number | null;
-            /** Format: int64 */
-            scene_id: number | null;
-            speaker: components["schemas"]["SpeakerChip"] | null;
-            /** @description The whole segment, or up to 240 characters of the scene around the first match */
-            text: string;
-            highlights: components["schemas"]["Highlight"][];
+            id: number;
+            name: string;
         };
-        ChatMessage: {
-            /** @enum {string} */
-            role: "user" | "assistant";
-            content: string;
-        };
-        AskInput: {
-            /** @description The whole conversation, ending with a user message */
-            messages: components["schemas"]["ChatMessage"][];
-        };
-        /** @description The data of a citation event */
-        AskCitation: {
-            /** @description The exact text of the citation inside the answer, as «[Título · mm:ss]» */
-            marker: string;
-            /** Format: int64 */
-            meeting_id: number;
-            meeting_title: string;
-            /** Format: int64 */
-            at_ms: number;
-            /**
-             * Format: int64
-             * @description The scene on screen at that moment, for the thumbnail
-             */
-            scene_id: number | null;
-        };
-        /** @description The data of a delta event */
-        AskDelta: {
-            text: string;
-        };
-        ClipBound: {
-            /** Format: int64 */
-            segment_id: number;
-            /** @description Index of the word inside `words` of the segment */
-            word: number;
-        };
-        ClipInput: {
-            title: string;
-            start: components["schemas"]["ClipBound"];
-            end: components["schemas"]["ClipBound"];
-        };
-        /** @enum {string} */
-        ClipStatus: "processing" | "ready" | "failed";
-        Clip: {
+        PresentationSummary: {
             /** Format: int64 */
             id: number;
             title: string;
+            template: components["schemas"]["TemplateRef"] | null;
+            theme: components["schemas"]["Theme"];
+            cover: components["schemas"]["Slide"];
+            slide_count: number;
+            /** @description A run is active */
+            generating: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Presentation: {
             /** Format: int64 */
-            start_ms: number;
+            id: number;
+            title: string;
+            template: components["schemas"]["TemplateRef"] | null;
+            theme: components["schemas"]["Theme"];
+            /**
+             * Format: int64
+             * @description Goes up with every change; send it back with every change
+             */
+            revision: number;
+            slides: components["schemas"]["Slide"][];
+            can: components["schemas"]["Can"];
+            /** @description What undo would revert, like «Editó el título de la diapositiva 3» */
+            undo_label: string | null;
+            redo_label: string | null;
+            /** @description The run in running or awaiting_confirmation */
+            active_run: components["schemas"]["Run"] | null;
+            share: components["schemas"]["Share"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /**
+         * @description The geometry of the layouts, one per included template
+         * @enum {string}
+         */
+        Family: "academic" | "executive" | "proposal" | "data" | "class";
+        Color: string;
+        FontPair: {
+            /** @description The font the web and the PDF draw, bundled with @fontsource */
+            web: string;
+            /** @description The font the PPTX names */
+            office: string;
+        };
+        Theme: {
+            family: components["schemas"]["Family"];
+            colors: {
+                background: components["schemas"]["Color"];
+                surface: components["schemas"]["Color"];
+                text: components["schemas"]["Color"];
+                muted: components["schemas"]["Color"];
+                primary: components["schemas"]["Color"];
+                on_primary: components["schemas"]["Color"];
+                accent: components["schemas"]["Color"];
+                grid: components["schemas"]["Color"];
+            };
+            palette: components["schemas"]["Color"][];
+            fonts: {
+                heading: components["schemas"]["FontPair"];
+                body: components["schemas"]["FontPair"];
+            };
+            /**
+             * Format: int64
+             * @description In a presentation, an image of the presentation; in a template, served by `GET /templates/{id}/logo`
+             */
+            logo_asset_id: number | null;
+            /** @enum {string} */
+            transition: "fade" | "slide" | "none";
+        };
+        /** @enum {string} */
+        Layout: "cover" | "section" | "title_text" | "two_columns" | "chart" | "stat" | "table" | "quote" | "image" | "closing";
+        /**
+         * @description Where an element goes in its layout; which slots each layout has is in docs/arquitectura.md
+         * @enum {string}
+         */
+        Slot: "title" | "subtitle" | "body" | "left" | "right" | "chart" | "stat" | "table" | "quote" | "image" | "icon" | "caption";
+        Slide: {
             /** Format: int64 */
-            end_ms: number;
-            status: components["schemas"]["ClipStatus"];
-            /** @description Why the render failed, in Spanish; a failed clip can only be deleted */
-            failure: string | null;
-            share_token: string | null;
+            id: number;
+            position: number;
+            layout: components["schemas"]["Layout"];
+            elements: components["schemas"]["Element"][];
+            /** @description The figures that the texts cite as {{key}}, keyed like f1 */
+            figures: {
+                [key: string]: components["schemas"]["Figure"];
+            };
+            notes: string;
+            citations: components["schemas"]["Citation"][];
+            review: components["schemas"]["Review"][];
+        };
+        Element: components["schemas"]["TitleElement"] | components["schemas"]["TextElement"] | components["schemas"]["BulletsElement"] | components["schemas"]["ChartElement"] | components["schemas"]["StatElement"] | components["schemas"]["TableElement"] | components["schemas"]["QuoteElement"] | components["schemas"]["ImageElement"] | components["schemas"]["IconElement"];
+        ElementId: string;
+        TitleElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "title";
+            slot: components["schemas"]["Slot"];
+            text: string;
+        };
+        TextElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+            slot: components["schemas"]["Slot"];
+            /** @description In the caption slot, up to 160 */
+            text: string;
+        };
+        BulletsElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "bullets";
+            slot: components["schemas"]["Slot"];
+            heading: string | null;
+            items: string[];
+        };
+        /** @enum {string} */
+        ChartType: "bar" | "bar_horizontal" | "line" | "area" | "pie" | "scatter";
+        /** @description `category` is the group of the query that goes on the x axis (or the slices of a pie); `series` is the second group, one line or bar per value, or null. In a `scatter`, each category is a point with the first measure as x and the second as y. A pie has one measure and up to 8 slices. */
+        ChartElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chart";
+            slot: components["schemas"]["Slot"];
+            chart_type: components["schemas"]["ChartType"];
+            /** @description null only for the guest and in examples */
+            query: components["schemas"]["DataQuery"] | null;
+            /** @description Key of a group_by column */
+            category: string;
+            series: string | null;
+            /** @description Shown on the axis and in the labels, like Bs or % */
+            unit: string | null;
+            data: components["schemas"]["ChartData"];
+            status: components["schemas"]["FigureStatus"];
+        };
+        ChartData: {
+            categories: string[];
+            series: {
+                name: string;
+                values: (number | null)[];
+            }[];
+            /** @description Like «Suma de Total (Bs)» */
+            measure_label: string;
+            /** @description The source under the chart, like «ventas.xlsx · Ventas · suma de Total (Bs) por Región y año» */
+            source_label: string;
+        };
+        StatElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "stat";
+            slot: components["schemas"]["Slot"];
+            /** @description Key of the figure in `figures` */
+            figure: string;
+            label: string;
+            /** @description Text under the figure; may cite other figures */
+            comparison: string | null;
+        };
+        /** @description With a query, the API fills `header` and `rows` (formatted) and they are not edited by hand; without one, the user writes them. */
+        TableElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+            slot: components["schemas"]["Slot"];
+            query: components["schemas"]["DataQuery"] | null;
+            header: string[];
+            rows: string[][];
+            status: components["schemas"]["FigureStatus"];
+        };
+        QuoteElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "quote";
+            slot: components["schemas"]["Slot"];
+            text: string;
+            author: string | null;
+        };
+        ImageElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "image";
+            slot: components["schemas"]["Slot"];
+            /** Format: int64 */
+            asset_id: number;
+            alt: string;
+        };
+        IconElement: {
+            id: components["schemas"]["ElementId"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "icon";
+            slot: components["schemas"]["Slot"];
+            /** @description One of `icons` in `GET /limits` */
+            name: string;
+        };
+        /**
+         * @description needs_review when its table was removed or lost a column it uses; it keeps its last value
+         * @enum {string}
+         */
+        FigureStatus: "ok" | "needs_review";
+        Figure: {
+            /** @description The figure as the slide shows it, like «Bs 1 225 418» or «13,2 %» */
+            text: string;
+            value: number | null;
+            /** @description How it was calculated, for the hover, like «Suma de Total (Bs) en ventas.xlsx · Ventas donde Región es Norte y Fecha está en 2026». null for the guest. */
+            explanation: string | null;
+            /** @description null for the guest */
+            formula: components["schemas"]["Formula"] | null;
+            format: components["schemas"]["FigureFormat"];
+            status: components["schemas"]["FigureStatus"];
+        };
+        /** @description `value` takes one operand; `pct_change`, `difference`, `ratio` and `share` take two (from, to; part, whole); `sum` takes 2 to 12. */
+        Formula: {
+            /** @enum {string} */
+            op: "value" | "pct_change" | "difference" | "ratio" | "share" | "sum";
+            operands: components["schemas"]["DataQuery"][];
+        };
+        FigureFormat: {
+            /** @enum {string} */
+            style: "number" | "currency" | "percent";
+            decimals: number;
+            /**
+             * @description thousand and million write «mil» and «millones»
+             * @enum {string}
+             */
+            scale: "one" | "thousand" | "million";
+            unit: string | null;
+        };
+        /** @description A query over a table, which the API compiles with parameters. Columns go by key. In a figure, it has no group_by and one measure. */
+        DataQuery: {
+            /** Format: int64 */
+            dataset_id: number;
+            filters: {
+                column: string;
+                /** @enum {string} */
+                op: "eq" | "ne" | "in" | "gt" | "gte" | "lt" | "lte" | "between" | "contains";
+                /** @description Dates as YYYY-MM-DD and numbers with a dot; between takes two */
+                values: string[];
+            }[];
+            group_by: {
+                column: string;
+                /**
+                 * @description Only for a date column
+                 * @enum {string|null}
+                 */
+                bucket: "year" | "quarter" | "month" | "day" | null;
+            }[];
+            measures: {
+                /** @description null only with count */
+                column: string | null;
+                /** @enum {string} */
+                aggregate: "sum" | "avg" | "min" | "max" | "count" | "count_distinct";
+            }[];
+            order_by: {
+                /** @description Index of the output column, groups first and then measures */
+                output: number;
+                /** @enum {string} */
+                direction: "asc" | "desc";
+            }[];
+            limit: number | null;
+        };
+        Citation: {
+            id: string;
+            /**
+             * Format: int64
+             * @description null if the source was removed
+             */
+            source_id: number | null;
+            source_name: string;
+            page: number | null;
+            section: string | null;
+            /** @description The passage of the source */
+            quote: string;
+            /** @description What the slide says with it */
+            claim: string;
+        };
+        Review: {
+            /** @enum {string} */
+            code: "source_removed" | "dataset_removed" | "column_missing" | "text_overflow" | "pending_info";
+            /** @description In Spanish, ready to show */
+            message: string;
+            element_id: components["schemas"]["ElementId"] | null;
+        };
+        SlideEditInput: {
+            /** Format: int64 */
+            revision: number;
+            edits: components["schemas"]["SlideEdit"][];
+        };
+        SlideEdit: components["schemas"]["SetTextEdit"] | components["schemas"]["SetItemsEdit"] | components["schemas"]["SetQuoteEdit"] | components["schemas"]["SetNotesEdit"] | components["schemas"]["SetLayoutEdit"] | components["schemas"]["SetChartEdit"] | components["schemas"]["SetTableEdit"] | components["schemas"]["SetImageEdit"] | components["schemas"]["RemoveElementEdit"];
+        /** @description The text of a title or text element; its limit is the one of the element */
+        SetTextEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_text";
+            element_id: components["schemas"]["ElementId"];
+            text: string;
+        };
+        SetItemsEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_items";
+            element_id: components["schemas"]["ElementId"];
+            heading: string | null;
+            items: string[];
+        };
+        SetQuoteEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_quote";
+            element_id: components["schemas"]["ElementId"];
+            text: string;
+            author: string | null;
+        };
+        SetNotesEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_notes";
+            notes: string;
+        };
+        SetLayoutEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_layout";
+            layout: components["schemas"]["Layout"];
+        };
+        SetChartEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_chart";
+            element_id: components["schemas"]["ElementId"];
+            chart_type: components["schemas"]["ChartType"];
+            query: components["schemas"]["DataQuery"];
+            category: string;
+            series: string | null;
+            unit: string | null;
+        };
+        /** @description Only for a table without a query */
+        SetTableEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_table";
+            element_id: components["schemas"]["ElementId"];
+            header: string[];
+            rows: string[][];
+        };
+        /** @description Puts an image of the presentation in a slot, replacing what was there */
+        SetImageEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "set_image";
+            slot: components["schemas"]["Slot"];
+            /** Format: int64 */
+            asset_id: number;
+            alt: string;
+        };
+        /** @description A title cannot be removed */
+        RemoveElementEdit: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            op: "remove_element";
+            element_id: components["schemas"]["ElementId"];
+        };
+        SlideOrderInput: {
+            /** Format: int64 */
+            revision: number;
+            slide_ids: number[];
+        };
+        SlideChange: {
+            slide: components["schemas"]["Slide"];
+            /** Format: int64 */
+            revision: number;
+            can: components["schemas"]["Can"];
+            undo_label: string | null;
+            redo_label: string | null;
+        };
+        Revision: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            number: number;
+            /** @enum {string} */
+            author: "user" | "agent" | "system";
+            /** @description In Spanish, like «Editó el título de la diapositiva 3» or the request that started the agent answer */
+            summary: string;
+            /** Format: int64 */
+            run_id: number | null;
+            slide_ids: number[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            undone_at: string | null;
+            can_restore: boolean;
+            can_revert: boolean;
+        };
+        Selection: {
+            /** Format: int64 */
+            slide_id: number;
+            /** @description null selects the whole slide */
+            element_id: components["schemas"]["ElementId"] | null;
+        };
+        RunInput: {
+            message: string;
+            selection: components["schemas"]["Selection"] | null;
+            uploads: components["schemas"]["UploadRef"][];
+        };
+        /** @enum {string} */
+        RunStatus: "running" | "awaiting_confirmation" | "completed" | "cancelled" | "failed";
+        Run: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "generate" | "chat";
+            status: components["schemas"]["RunStatus"];
+            /** @description The text of the agent so far */
+            text: string;
+            steps: components["schemas"]["Step"][];
+            outline: components["schemas"]["Outline"] | null;
+            /** @description The slides the run created or changed, to show their thumbnails */
+            slide_ids: number[];
+            applied_preferences: components["schemas"]["AppliedPreference"][];
+            offer: components["schemas"]["Offer"] | null;
+            confirmation: components["schemas"]["Confirmation"] | null;
+            suggestions: string[];
+            failure: components["schemas"]["Failure"] | null;
+            /**
+             * Format: int64
+             * @description The revision with the changes of the run; the «Deshacer» of the answer reverts it
+             */
+            revision_id: number | null;
+            can_undo: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+        };
+        Step: {
+            /** Format: int64 */
+            id: number;
+            position: number;
+            /** @enum {string} */
+            tool: "read_source" | "search_sources" | "query_data" | "calculate" | "set_outline" | "create_slide" | "update_slide" | "set_layout" | "move_slide" | "delete_slides" | "apply_template" | "propose_preference" | "ask_confirmation" | "suggest_next";
+            /** @description In Spanish, like «Consultó Ventas: total por región en 2026» */
+            summary: string;
+            /** @enum {string} */
+            status: "running" | "done" | "failed";
+            slide_ids: number[];
+            /** @description Why the step was rejected; the agent corrects it in the next step */
+            error: string | null;
+        };
+        Outline: {
+            title: string;
+            slides: {
+                position: number;
+                title: string;
+                layout: components["schemas"]["Layout"];
+            }[];
+            applied_preferences: components["schemas"]["AppliedPreference"][];
+        };
+        AppliedPreference: {
+            /** Format: int64 */
+            id: number;
+            text: string;
+        };
+        Offer: {
+            /** Format: int64 */
+            id: number;
+            category: components["schemas"]["PreferenceCategory"];
+            text: string;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "dismissed";
+        };
+        Confirmation: {
+            /** @description What would change, in Spanish */
+            summary: string;
+            slide_ids: number[];
+        };
+        Suggestions: {
+            items: string[];
+        };
+        TextDelta: {
+            text: string;
+        };
+        SlideEvent: {
+            /** @enum {string} */
+            change: "created" | "updated" | "moved" | "deleted";
+            /** Format: int64 */
+            slide_id: number;
+            /** @description null when deleted */
+            slide: components["schemas"]["Slide"] | null;
+            /** @description The position of every slide after the change */
+            positions: {
+                /** Format: int64 */
+                slide_id: number;
+                position: number;
+            }[];
+            /** Format: int64 */
+            revision: number;
+        };
+        PresentationEvent: {
+            title: string;
+            template: components["schemas"]["TemplateRef"] | null;
+            theme: components["schemas"]["Theme"];
+            /** Format: int64 */
+            revision: number;
+        };
+        RunDone: {
+            /** @enum {string} */
+            status: "completed" | "cancelled" | "awaiting_confirmation";
+            /** Format: int64 */
+            revision: number;
+            can_undo: boolean;
+        };
+        Message: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            text: string;
+            selection: components["schemas"]["Selection"] | null;
+            /** @description The run of an assistant message; null for the user */
+            run: components["schemas"]["Run"] | null;
             /** Format: date-time */
             created_at: string;
         };
-        SharedClip: {
-            title: string;
-            /**
-             * Format: int64
-             * @description The moment of the meeting where the clip starts
-             */
-            start_ms: number;
+        AttachInput: {
             /** Format: int64 */
-            end_ms: number;
+            upload_id: number;
+        };
+        Source: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            kind: "pdf" | "docx" | "markdown" | "text";
+            /** Format: int64 */
+            byte_size: number;
+            pages: number | null;
+            /** @description null while processing */
+            summary: string | null;
+            outline: {
+                title: string;
+                page: number | null;
+            }[];
+            /** @enum {string} */
+            status: "processing" | "ready" | "failed";
+            /** @description The summary could not be written; the source still works for the agent */
+            failure: components["schemas"]["Failure"] | null;
+            /** @description The slides that cite it */
+            slide_ids: number[];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @enum {string} */
+        ColumnType: "text" | "number" | "date";
+        Column: {
+            /** @description Lowercase without accents, like precio_unitario_bs */
+            key: string;
+            /** @description As in the file, like Precio unitario (Bs) */
+            label: string;
+            type: components["schemas"]["ColumnType"];
+            detected_type: components["schemas"]["ColumnType"];
+            /** @description Values that are empty or could not be read with the type */
+            empty_count: number;
+        };
+        Finding: {
+            id: string;
+            /** @description Cites its figure as {{f1}} */
+            text: string;
+            figure: components["schemas"]["Figure"];
+            /** @description The query of the chart the slide would have; null for a stat slide */
+            query: components["schemas"]["DataQuery"] | null;
+            /** @enum {string} */
+            layout: "stat" | "chart";
+        };
+        ElementRef: {
+            /** Format: int64 */
+            slide_id: number;
+            element_id: components["schemas"]["ElementId"];
+        };
+        Dataset: {
+            /** Format: int64 */
+            id: number;
+            /** @description The file name and the sheet, like ventas.xlsx · Ventas */
+            name: string;
+            file_name: string;
+            /** @description null for CSV and TSV */
+            sheet: string | null;
+            sheets: components["schemas"]["SheetPreview"][];
+            columns: components["schemas"]["Column"][];
+            row_count: number;
+            /** @description The first rows, one value per column in the order of `columns` */
+            preview: (string | number | null)[][];
+            /** @description Goes up with every replacement */
+            version: number;
+            /** @enum {string} */
+            findings_status: "pending" | "ready" | "failed";
+            findings: components["schemas"]["Finding"][];
+            /** @description The charts, tables and stats that use it */
+            used_by: components["schemas"]["ElementRef"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DatasetInput: {
+            /** Format: int64 */
+            upload_id: number;
+            sheet: string | null;
+        };
+        DatasetPatch: {
+            /** @description null keeps the sheet */
+            sheet: string | null;
+            column_types: {
+                key: string;
+                type: components["schemas"]["ColumnType"];
+            }[];
+        };
+        DatasetChange: {
+            dataset: components["schemas"]["Dataset"];
+            /** @description Charts, tables and figures recalculated */
+            recalculated: number;
+            needs_review: {
+                /** Format: int64 */
+                slide_id: number;
+                element_id: components["schemas"]["ElementId"];
+                missing_columns: string[];
+            }[];
+            /** Format: int64 */
+            revision: number;
+        };
+        FindingSlideInput: {
+            /** Format: int64 */
+            revision: number;
+            /** @description null puts it at the end */
+            position: number | null;
+        };
+        Asset: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "image" | "logo";
+            name: string;
+            /** @enum {string} */
+            media_type: "image/png" | "image/jpeg" | "image/webp";
             width: number;
             height: number;
-            meeting: {
+            /** Format: int64 */
+            byte_size: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExportInput: {
+            /** @enum {string} */
+            format: "pdf" | "pptx";
+        };
+        Export: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            format: "pdf" | "pptx";
+            /** @enum {string} */
+            status: "queued" | "rendering" | "ready" | "failed";
+            /**
+             * Format: int64
+             * @description The revision of the presentation that was exported
+             */
+            revision: number;
+            file_name: string;
+            /** Format: int64 */
+            byte_size: number | null;
+            failure: components["schemas"]["Failure"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        FontMatch: {
+            /** @enum {string} */
+            role: "heading" | "body";
+            original: string;
+            web: string;
+            office: string;
+            /**
+             * @description same is available as is; metric_clone has the same measures (Calibri shown with Carlito); substitute is the closest by class
+             * @enum {string}
+             */
+            match: "same" | "metric_clone" | "substitute";
+        };
+        ImportReport: {
+            /**
+             * @description slides when the PPTX keeps the default Office theme and the design is in the slides
+             * @enum {string}
+             */
+            colors_from: "theme" | "slides";
+            fonts: components["schemas"]["FontMatch"][];
+            logo_found: boolean;
+            /** @description A text color was darkened or lightened to reach AA contrast */
+            contrast_adjusted: boolean;
+            /** @description What to tell the user, in Spanish */
+            notes: string[];
+        };
+        Template: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            origin: "builtin" | "pptx" | "presentation";
+            builtin_key: components["schemas"]["Family"] | null;
+            /** @description The user can rename and delete it */
+            own: boolean;
+            theme: components["schemas"]["Theme"];
+            import_report: components["schemas"]["ImportReport"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TemplateImport: {
+            /** Format: int64 */
+            upload_id: number;
+            name: string;
+            family: components["schemas"]["Family"];
+        };
+        TemplatePatch: {
+            name: string;
+        };
+        TemplateCopyInput: {
+            name: string;
+        };
+        /** @enum {string} */
+        PreferenceCategory: "language_tone" | "content" | "design" | "charts";
+        PreferenceInput: {
+            category: components["schemas"]["PreferenceCategory"];
+            text: string;
+        };
+        Preference: {
+            /** Format: int64 */
+            id: number;
+            category: components["schemas"]["PreferenceCategory"];
+            text: string;
+            /** @enum {string} */
+            origin: "offer" | "manual";
+            /** @description Where it was accepted; null if it was added by hand or that presentation was deleted */
+            presentation: {
+                /** Format: int64 */
+                id: number;
                 title: string;
-                /** Format: date-time */
-                recorded_at: string;
+            } | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FavoriteTemplateInput: {
+            /** Format: int64 */
+            template_id: number | null;
+        };
+        ExampleSummary: {
+            key: string;
+            title: string;
+            description: string;
+            /** @enum {string} */
+            audience: "student" | "business";
+            theme: components["schemas"]["Theme"];
+            cover: components["schemas"]["Slide"];
+            slide_count: number;
+        };
+        Example: {
+            key: string;
+            title: string;
+            theme: components["schemas"]["Theme"];
+            slides: components["schemas"]["Slide"][];
+            /** @description Data URLs keyed by asset id */
+            images: {
+                [key: string]: string;
             };
+        };
+        /** @description The slides come without notes, citations, reviews, formulas, explanations or queries (empty or null) */
+        SharedPresentation: {
+            title: string;
+            theme: components["schemas"]["Theme"];
+            slides: components["schemas"]["Slide"][];
+            /** Format: date-time */
+            updated_at: string;
         };
     };
     responses: {
+        /** @description Done, without content */
+        NoContent: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
+        /** @description The presentation after the change */
+        PresentationOk: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Presentation"];
+            };
+        };
+        /** @description The slide after the change and the new revision of the presentation */
+        SlideOk: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SlideChange"];
+            };
+        };
+        /** @description The table, how many elements were recalculated and which need review */
+        DatasetChangeOk: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["DatasetChange"];
+            };
+        };
+        /** @description The run in `running`. Connect to its events at `Location`. */
+        RunAccepted: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                Location: components["headers"]["Location"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Run"];
+            };
+        };
+        /** @description A stream of events (snapshot, text, step, outline, slide, presentation, offer, confirmation, suggestions, done, error). See «Agente en streaming» in the description of the API. */
+        RunStream: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example event: snapshot
+                 *     data: {"id":12,"kind":"chat","status":"running","text":"","steps":[],"outline":null,"slide_ids":[],"applied_preferences":[],"offer":null,"confirmation":null,"suggestions":[],"failure":null,"revision_id":88,"can_undo":false,"created_at":"2026-12-07T15:00:00Z","finished_at":null}
+                 *
+                 *     event: step
+                 *     data: {"id":301,"position":1,"tool":"query_data","summary":"Consultó Ventas: total por región en 2026","status":"done","slide_ids":[],"error":null}
+                 *
+                 *     event: text
+                 *     data: {"text":"Dejé el gráfico con el Norte y el Sur."}
+                 *
+                 *     event: done
+                 *     data: {"status":"completed","revision":16,"can_undo":true}
+                 */
+                "text/event-stream": string;
+            };
+        };
+        /** @description The image file */
+        Image: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "image/png": string;
+                "image/jpeg": string;
+                "image/webp": string;
+            };
+        };
         /** @description A value is not valid (invalid_data, with a message that says which and `field` when it is about one) or the body type is not accepted (body_type). */
         BadRequest: {
             headers: {
@@ -1522,9 +2355,9 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "error": "El nombre puede tener hasta 60 caracteres.",
+                 *       "error": "El título puede tener hasta 120 caracteres.",
                  *       "code": "invalid_data",
-                 *       "field": "name"
+                 *       "field": "title"
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
@@ -1562,7 +2395,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The meeting, segment, speaker, suggestion, scene, task, clip or file does not exist or belongs to another account. An id that is not a positive integer is also not found. */
+        /** @description The presentation, or what the route names inside it, a template, a preference, an upload or an example does not exist or belongs to another account. An id that is not a positive integer is also not found. */
         NotFound: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestId"];
@@ -1571,14 +2404,14 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "error": "No encontramos esta reunión.",
-                 *       "code": "meeting_not_found"
+                 *       "error": "No encontramos esta presentación.",
+                 *       "code": "presentation_not_found"
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The link is off, was replaced or never existed (share_link_invalid), or the scene or file does not exist in that meeting (scene_not_found, media_missing). */
+        /** @description The link is off, was replaced or never existed (share_link_invalid), or the image is not in that presentation (asset_not_found). */
         ShareNotFound: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestId"];
@@ -1601,10 +2434,21 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The file is larger than the limit of its kind (file_too_large). */
+        FileTooLarge: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
                 /**
                  * @example {
-                 *       "error": "Esta reunión todavía se está procesando.",
-                 *       "code": "meeting_processing"
+                 *       "error": "Una fuente puede pesar hasta 20 MB.",
+                 *       "code": "file_too_large",
+                 *       "field": "file"
                  *     }
                  */
                 "application/json": components["schemas"]["Error"];
@@ -1643,168 +2487,32 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The whole file */
-        Media: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                "video/mp4": string;
-            };
-        };
-        /** @description The requested byte range */
-        MediaRange: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                "video/mp4": string;
-            };
-        };
-        /** @description The whole clip */
-        ClipVideo: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                "video/mp4": string;
-            };
-        };
-        /** @description A JPEG image */
-        Jpeg: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                "image/jpeg": string;
-            };
-        };
-        /** @description The subtitles, one cue per segment with the speaker label */
-        Subtitles: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example WEBVTT
-                 *
-                 *     00:00:13.807 --> 00:00:20.254
-                 *     <v Lucía>Como ven en pantalla, las ventas crecieron un 12 %.
-                 */
-                "text/vtt": string;
-            };
-        };
-        /** @description The segments in time order */
-        Transcript: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "items": [
-                 *         {
-                 *           "id": 301,
-                 *           "speaker_id": 21,
-                 *           "start_ms": 0,
-                 *           "end_ms": 6232,
-                 *           "text": "Hola a todos, soy Lucía, de ventas.",
-                 *           "edited": false,
-                 *           "words": [
-                 *             {
-                 *               "text": "Hola",
-                 *               "start_ms": 30,
-                 *               "end_ms": 280
-                 *             },
-                 *             {
-                 *               "text": "a",
-                 *               "start_ms": 280,
-                 *               "end_ms": 350
-                 *             },
-                 *             {
-                 *               "text": "todos,",
-                 *               "start_ms": 350,
-                 *               "end_ms": 1070
-                 *             }
-                 *           ]
-                 *         }
-                 *       ]
-                 *     }
-                 */
-                "application/json": {
-                    items: components["schemas"]["Segment"][];
-                };
-            };
-        };
-        /** @description The scenes in time order */
-        Scenes: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "items": [
-                 *         {
-                 *           "id": 31,
-                 *           "start_ms": 15000,
-                 *           "description": "Diapositiva de resultados con el crecimiento de ventas y la región norte por debajo de la meta.",
-                 *           "visible_text": "Ventas +12 por ciento\nRegión norte por debajo de la meta"
-                 *         }
-                 *       ]
-                 *     }
-                 */
-                "application/json": {
-                    items: components["schemas"]["Scene"][];
-                };
-            };
-        };
-        /** @description A stream of events (citation, delta, done, error). See «Preguntar» in the description of the API. */
-        AskStream: {
-            headers: {
-                "X-Request-ID": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example event: delta
-                 *     data: {"text":"Se mostró un crecimiento de 12 % en ventas "}
-                 *
-                 *     event: citation
-                 *     data: {"marker":"[Revisión trimestral · 00:15]","meeting_id":7,"meeting_title":"Revisión trimestral","at_ms":15000,"scene_id":31}
-                 *
-                 *     event: delta
-                 *     data: {"text":"[Revisión trimestral · 00:15]."}
-                 *
-                 *     event: done
-                 *     data: {}
-                 */
-                "text/event-stream": string;
-            };
-        };
     };
     parameters: {
-        /** @description Id of the meeting */
-        MeetingId: number;
-        SegmentId: number;
-        SpeakerId: number;
-        SuggestionId: number;
-        SceneId: number;
-        TaskId: number;
-        ClipId: number;
+        /** @description Id of the presentation */
+        PresentationId: number;
+        SlideId: number;
+        RevisionId: number;
+        RunId: number;
+        OfferId: number;
+        SourceId: number;
+        DatasetId: number;
+        /** @description Key of the finding inside its table, like h2 */
+        FindingId: string;
+        AssetId: number;
+        ExportId: number;
+        TemplateId: number;
+        PreferenceId: number;
+        UploadId: number;
+        ExampleKey: string;
         /** @description The secret part of a share link, 32 random bytes in base64url */
         ShareToken: string;
         /** @description The `next_cursor` of the previous page. An invalid one is rejected with invalid_data. */
         Before: string;
-        /** @description With true, the response carries `Content-Disposition attachment` with the title of the clip as the file name */
-        Download: boolean;
+        /** @description Words to look for in the title and the text of the slides, without case or accents */
+        Search: string;
+        /** @description The revision of the presentation the web has */
+        RevisionQuery: number;
     };
     requestBodies: never;
     headers: {
@@ -1816,6 +2524,8 @@ export interface components {
         RetryAfter: number;
         /** @description Sets or clears the HttpOnly, SameSite=Lax session cookie */
         SetCookie: string;
+        /** @description attachment, with the file name in UTF-8 (filename*) */
+        ContentDisposition: string;
     };
     pathItems: never;
 }
@@ -1901,9 +2611,9 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "name": "Lucía Rivas",
-                 *       "email": "lucia@example.com",
-                 *       "password": "cuaderno-de-notas"
+                 *       "name": "Ana Prueba",
+                 *       "email": "ana@example.com",
+                 *       "password": "diapositivas-2026"
                  *     }
                  */
                 "application/json": components["schemas"]["SignupInput"];
@@ -1922,8 +2632,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "name": "Lucía Rivas",
-                     *       "email": "lucia@example.com"
+                     *       "name": "Ana Prueba",
+                     *       "email": "ana@example.com",
+                     *       "favorite_template_id": null
                      *     }
                      */
                     "application/json": components["schemas"]["Account"];
@@ -1963,8 +2674,8 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "email": "lucia@example.com",
-                 *       "password": "cuaderno-de-notas"
+                 *       "email": "ana@example.com",
+                 *       "password": "diapositivas-2026"
                  *     }
                  */
                 "application/json": components["schemas"]["LoginInput"];
@@ -1982,8 +2693,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "name": "Lucía Rivas",
-                     *       "email": "lucia@example.com"
+                     *       "name": "Ana Prueba",
+                     *       "email": "ana@example.com",
+                     *       "favorite_template_id": 2
                      *     }
                      */
                     "application/json": components["schemas"]["Account"];
@@ -2060,33 +2772,62 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "recording": {
-                     *         "max_bytes": 2147483648,
-                     *         "max_duration_ms": 3600000,
+                     *       "sources": {
+                     *         "max_count": 10,
+                     *         "max_bytes": 20971520,
                      *         "extensions": [
-                     *           "mp4",
-                     *           "mov",
-                     *           "webm",
-                     *           "mp3",
-                     *           "m4a",
-                     *           "wav"
-                     *         ],
-                     *         "media_types": [
-                     *           "video/mp4",
-                     *           "video/quicktime",
-                     *           "video/webm",
-                     *           "audio/webm",
-                     *           "audio/mpeg",
-                     *           "audio/mp4",
-                     *           "audio/x-m4a",
-                     *           "audio/wav",
-                     *           "audio/x-wav"
+                     *           "pdf",
+                     *           "docx",
+                     *           "md",
+                     *           "txt"
                      *         ]
                      *       },
-                     *       "clip": {
-                     *         "min_duration_ms": 5000,
-                     *         "max_duration_ms": 180000
-                     *       }
+                     *       "datasets": {
+                     *         "max_count": 5,
+                     *         "max_bytes": 10485760,
+                     *         "max_rows": 50000,
+                     *         "extensions": [
+                     *           "csv",
+                     *           "tsv",
+                     *           "xlsx"
+                     *         ]
+                     *       },
+                     *       "images": {
+                     *         "max_count": 30,
+                     *         "max_bytes": 5242880,
+                     *         "extensions": [
+                     *           "png",
+                     *           "jpg",
+                     *           "jpeg",
+                     *           "webp"
+                     *         ]
+                     *       },
+                     *       "templates": {
+                     *         "max_count": 20,
+                     *         "max_bytes": 52428800,
+                     *         "extensions": [
+                     *           "pptx"
+                     *         ]
+                     *       },
+                     *       "slides": {
+                     *         "min": 1,
+                     *         "max": 40
+                     *       },
+                     *       "message": {
+                     *         "max_length": 4000
+                     *       },
+                     *       "preferences": {
+                     *         "max_count": 50,
+                     *         "min_length": 3,
+                     *         "max_length": 200
+                     *       },
+                     *       "unconfirmed_slide_changes": 3,
+                     *       "icons": [
+                     *         "chart-line",
+                     *         "target",
+                     *         "users",
+                     *         "lightbulb"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["Limits"];
@@ -2096,55 +2837,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    listMeetings: {
-        parameters: {
-            query?: {
-                /** @description The `next_cursor` of the previous page. An invalid one is rejected with invalid_data. */
-                before?: components["parameters"]["Before"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of meetings */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 7,
-                     *           "title": "Revisión trimestral",
-                     *           "recorded_at": "2026-12-07T14:00:00Z",
-                     *           "duration_ms": 612000,
-                     *           "has_video": true,
-                     *           "status": "processing",
-                     *           "stage": "diarize",
-                     *           "speakers": []
-                     *         }
-                     *       ],
-                     *       "next_cursor": null
-                     *     }
-                     */
-                    "application/json": {
-                        items: components["schemas"]["MeetingSummary"][];
-                        next_cursor: components["schemas"]["Cursor"];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    uploadMeeting: {
+    createUpload: {
         parameters: {
             query?: never;
             header?: never;
@@ -2157,7 +2850,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The meeting was created and is being processed */
+            /** @description The upload with its preview */
             201: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
@@ -2165,10 +2858,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Meeting"];
+                    /**
+                     * @example {
+                     *       "id": 41,
+                     *       "kind": "dataset",
+                     *       "name": "ventas.xlsx",
+                     *       "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                     *       "byte_size": 612340,
+                     *       "pages": null,
+                     *       "sheets": [
+                     *         {
+                     *           "name": "Ventas",
+                     *           "rows": 12000,
+                     *           "columns": 10
+                     *         },
+                     *         {
+                     *           "name": "Metas",
+                     *           "rows": 8,
+                     *           "columns": 4
+                     *         },
+                     *         {
+                     *           "name": "Notas",
+                     *           "rows": 1,
+                     *           "columns": 1
+                     *         }
+                     *       ],
+                     *       "suggested_sheet": "Ventas",
+                     *       "width": null,
+                     *       "height": null,
+                     *       "expires_at": "2026-12-08T14:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description The body is not a form with a file (body_type), a field is not valid, or the recording is rejected (invalid_data with field file): its format is not allowed, it weighs more than 2 GB, it lasts more than 60 minutes or it is not a readable recording. */
+            /** @description Not a file form (body_type), a format Framenotes does not read (unsupported_file), a damaged file, a PDF without readable text or a table without a header (unreadable_file), or more than 50 000 rows (too_many_rows) */
             400: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
@@ -2177,8 +2901,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "error": "La grabación dura más de 60 minutos.",
-                     *       "code": "invalid_data",
+                     *       "error": "Este PDF no tiene texto legible; puede ser un escaneo.",
+                     *       "code": "unreadable_file",
                      *       "field": "file"
                      *     }
                      */
@@ -2187,392 +2911,92 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["FileTooLarge"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    getMeeting: {
+    deleteUpload: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
+                uploadId: components["parameters"]["UploadId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The meeting */
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPresentations: {
+        parameters: {
+            query?: {
+                /** @description Words to look for in the title and the text of the slides, without case or accents */
+                q?: components["parameters"]["Search"];
+                /** @description The `next_cursor` of the previous page. An invalid one is rejected with invalid_data. */
+                before?: components["parameters"]["Before"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of presentations */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "id": 7,
-                     *       "title": "Revisión trimestral",
-                     *       "recorded_at": "2026-12-07T14:00:00Z",
-                     *       "created_at": "2026-12-07T14:12:00Z",
-                     *       "source": "screen",
-                     *       "duration_ms": 612000,
-                     *       "has_video": true,
-                     *       "width": 1920,
-                     *       "height": 1080,
-                     *       "has_speech": true,
-                     *       "status": "ready",
-                     *       "stage": null,
-                     *       "stages": [
-                     *         {
-                     *           "name": "prepare",
-                     *           "state": "done"
-                     *         },
-                     *         {
-                     *           "name": "diarize",
-                     *           "state": "done"
-                     *         },
-                     *         {
-                     *           "name": "transcribe",
-                     *           "state": "done"
-                     *         },
-                     *         {
-                     *           "name": "scenes",
-                     *           "state": "done"
-                     *         },
-                     *         {
-                     *           "name": "notes",
-                     *           "state": "done"
-                     *         }
-                     *       ],
-                     *       "failure": null,
-                     *       "waveform": [
-                     *         0,
-                     *         0.42,
-                     *         0.88,
-                     *         0.35
-                     *       ],
-                     *       "speakers": [
-                     *         {
-                     *           "id": 21,
-                     *           "number": 1,
-                     *           "label": "Lucía"
-                     *         },
-                     *         {
-                     *           "id": 22,
-                     *           "number": 2,
-                     *           "label": "Martín"
-                     *         }
-                     *       ],
-                     *       "notes_stale": false,
-                     *       "suggested_questions": [
-                     *         "¿Qué cifra de ventas se mostró?",
-                     *         "¿Qué quedó pendiente con Martín?"
-                     *       ],
-                     *       "share_token": null,
-                     *       "can": {
-                     *         "retry": false,
-                     *         "regenerate_notes": true,
-                     *         "edit_transcript": true,
-                     *         "create_clip": true
-                     *       }
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    deleteMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted */
-            204: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    updateMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "title": "Revisión del cuarto trimestre"
-                 *     }
-                 */
-                "application/json": components["schemas"]["MeetingInput"];
-            };
-        };
-        responses: {
-            /** @description The meeting with its new title */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    retryMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The meeting is processing again from its failed stage */
-            202: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getMeetingMedia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Media"];
-            206: components["responses"]["MediaRange"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            /** @description The range is not satisfiable */
-            416: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getMeetingPoster: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Jpeg"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getMeetingSubtitles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Subtitles"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getTranscript: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Transcript"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    updateSegment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                segmentId: components["parameters"]["SegmentId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "text": "Vamos a lanzar la nueva versión en marzo."
-                 *     }
-                 */
-                "application/json": components["schemas"]["SegmentInput"];
-            };
-        };
-        responses: {
-            /** @description The segment as it is now */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Segment"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    listSpeakers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The speakers ordered by number */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 21,
-                     *           "number": 1,
-                     *           "name": null,
-                     *           "label": "Hablante 1",
-                     *           "segment_count": 7,
-                     *           "suggestions": [
-                     *             {
-                     *               "id": 5,
-                     *               "name": "Lucía",
-                     *               "at_ms": 1220,
-                     *               "segment_id": 301
-                     *             }
-                     *           ]
-                     *         }
-                     *       ]
-                     *     }
-                     */
                     "application/json": {
-                        items: components["schemas"]["SpeakerDetail"][];
+                        items: components["schemas"]["PresentationSummary"][];
+                        next_cursor: components["schemas"]["Cursor"];
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    createSpeaker: {
+    createPresentation: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "prompt": "Presenta los resultados de ventas de 2026 frente a 2025 y al plan comercial para el directorio, unas 10 diapositivas.",
+                 *       "template_id": 2,
+                 *       "uploads": [
+                 *         {
+                 *           "upload_id": 40,
+                 *           "sheet": null
+                 *         },
+                 *         {
+                 *           "upload_id": 41,
+                 *           "sheet": "Ventas"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["PresentationInput"];
+            };
+        };
         responses: {
-            /** @description The new speaker */
+            /** @description The presentation with its run in `running` */
             201: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
@@ -2580,9 +3004,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpeakerDetail"];
+                    "application/json": components["schemas"]["Presentation"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -2591,14 +3016,53 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    renameSpeaker: {
+    getPresentation: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                speakerId: components["parameters"]["SpeakerId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deletePresentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    renamePresentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
@@ -2606,247 +3070,45 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "name": "Lucía"
+                 *       "title": "Resultados comerciales 2026",
+                 *       "revision": 14
                  *     }
                  */
-                "application/json": components["schemas"]["SpeakerInput"];
+                "application/json": components["schemas"]["PresentationPatch"];
             };
         };
         responses: {
-            /** @description The speaker with its new name */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpeakerDetail"];
-                };
-            };
+            200: components["responses"]["PresentationOk"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    acceptSuggestion: {
+    duplicatePresentation: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                speakerId: components["parameters"]["SpeakerId"];
-                suggestionId: components["parameters"]["SuggestionId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The speaker with the accepted name */
-            200: {
+            /** @description The copy */
+            201: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpeakerDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    dismissSuggestion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                speakerId: components["parameters"]["SpeakerId"];
-                suggestionId: components["parameters"]["SuggestionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Dismissed */
-            204: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    listScenes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Scenes"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSceneImage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                sceneId: components["parameters"]["SceneId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Jpeg"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSceneThumbnail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                sceneId: components["parameters"]["SceneId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Jpeg"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getNotes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The notes */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "summary": "Lucía presentó los resultados del trimestre; las ventas crecieron un 12 %, pero la región norte quedó por debajo de la meta.",
-                     *       "generated_at": "2026-12-07T14:20:00Z",
-                     *       "stale": false,
-                     *       "chapters": [
-                     *         {
-                     *           "id": 41,
-                     *           "title": "Resultados del trimestre",
-                     *           "summary": "Ventas al alza y la región norte por debajo de la meta.",
-                     *           "start_ms": 13807,
-                     *           "scene_id": 31
-                     *         }
-                     *       ],
-                     *       "decisions": [
-                     *         {
-                     *           "id": 12,
-                     *           "text": "Mover la campaña del norte a enero.",
-                     *           "at_ms": 26286,
-                     *           "segment_id": 305,
-                     *           "scene_id": null
-                     *         }
-                     *       ],
-                     *       "tasks": [
-                     *         {
-                     *           "id": 88,
-                     *           "text": "Preparar el nuevo calendario de la campaña.",
-                     *           "owner": {
-                     *             "key": "name:martin",
-                     *             "label": "Martín",
-                     *             "speaker_id": 22
-                     *           },
-                     *           "due_on": "2026-12-11",
-                     *           "due_text": "para el viernes",
-                     *           "at_ms": 32560,
-                     *           "segment_id": 306,
-                     *           "scene_id": null,
-                     *           "done": false,
-                     *           "done_at": null,
-                     *           "meeting": {
-                     *             "id": 7,
-                     *             "title": "Revisión trimestral",
-                     *             "recorded_at": "2026-12-07T14:00:00Z"
-                     *           },
-                     *           "follow_ups": []
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Notes"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    regenerateNotes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The meeting is processing its `notes` stage */
-            202: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
+                    "application/json": components["schemas"]["Presentation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -2857,13 +3119,86 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    shareMeeting: {
+    applyTemplate: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "template_id": 3,
+                 *       "revision": 14
+                 *     }
+                 */
+                "application/json": components["schemas"]["TemplateChoice"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    saveAsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Ventas · directorio"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TemplateCopyInput"];
+            };
+        };
+        responses: {
+            /** @description The new template */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
@@ -2878,267 +3213,48 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The meeting with its share_token, or null when off */
+            /** @description The state of the link */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    askMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "messages": [
-                 *         {
-                 *           "role": "user",
-                 *           "content": "¿Qué cifra de ventas se mostró?"
-                 *         }
-                 *       ]
-                 *     }
-                 */
-                "application/json": components["schemas"]["AskInput"];
-            };
-        };
-        responses: {
-            200: components["responses"]["AskStream"];
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    listClips: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The clips */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Clip"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    createClip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "title": "Calendario de la campaña",
-                 *       "start": {
-                 *         "segment_id": 306,
-                 *         "word": 0
-                 *       },
-                 *       "end": {
-                 *         "segment_id": 306,
-                 *         "word": 14
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ClipInput"];
-            };
-        };
-        responses: {
-            /** @description The clip was accepted and is rendering */
-            202: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    Location: components["headers"]["Location"];
                     [name: string]: unknown;
                 };
                 content: {
                     /**
                      * @example {
-                     *       "id": 3,
-                     *       "title": "Calendario de la campaña",
-                     *       "start_ms": 32410,
-                     *       "end_ms": 38300,
-                     *       "status": "processing",
-                     *       "failure": null,
-                     *       "share_token": null,
-                     *       "created_at": "2026-12-07T15:00:00Z"
+                     *       "enabled": true,
+                     *       "token": "3q2-7wPbB4d0yJmT1kH8cXs5aV9nLrUe6fGiZoQpW0A"
                      *     }
                      */
-                    "application/json": components["schemas"]["Clip"];
+                    "application/json": components["schemas"]["Share"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    getClip: {
+    editSlide: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The clip */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Clip"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    deleteClip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted */
-            204: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getClipVideo: {
-        parameters: {
-            query?: {
-                /** @description With true, the response carries `Content-Disposition attachment` with the title of the clip as the file name */
-                download?: components["parameters"]["Download"];
-            };
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["ClipVideo"];
-            206: components["responses"]["MediaRange"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            /** @description The range is not satisfiable */
-            416: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    shareClip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Id of the meeting */
-                id: components["parameters"]["MeetingId"];
-                clipId: components["parameters"]["ClipId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                slideId: components["parameters"]["SlideId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ShareInput"];
+                "application/json": components["schemas"]["SlideEditInput"];
             };
         };
         responses: {
-            /** @description The clip with its share_token, or null when off */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Clip"];
-                };
-            };
+            200: components["responses"]["SlideOk"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -3148,21 +3264,117 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    listTasks: {
+    duplicateSlide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                slideId: components["parameters"]["SlideId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "revision": 14
+                 *     }
+                 */
+                "application/json": components["schemas"]["RevisionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteSlide: {
         parameters: {
             query: {
-                status: "open" | "done";
-                /** @description The `key` of an owner from `GET /tasks/filters`, or `none` for the tasks without owner */
-                owner?: string;
-                meeting_id?: number;
+                /** @description The revision of the presentation the web has */
+                revision: components["parameters"]["RevisionQuery"];
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                slideId: components["parameters"]["SlideId"];
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The tasks */
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reorderSlides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "revision": 14,
+                 *       "slide_ids": [
+                 *         101,
+                 *         103,
+                 *         102,
+                 *         104
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SlideOrderInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRevisions: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. An invalid one is rejected with invalid_data. */
+                before?: components["parameters"]["Before"];
+            };
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of revisions */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
@@ -3174,83 +3386,56 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "id": 88,
-                     *           "text": "Preparar el nuevo calendario de la campaña.",
-                     *           "owner": {
-                     *             "key": "name:martin",
-                     *             "label": "Martín",
-                     *             "speaker_id": 22
-                     *           },
-                     *           "due_on": "2026-12-11",
-                     *           "due_text": "para el viernes",
-                     *           "at_ms": 32560,
-                     *           "segment_id": 306,
-                     *           "scene_id": null,
-                     *           "done": false,
-                     *           "done_at": null,
-                     *           "meeting": {
-                     *             "id": 7,
-                     *             "title": "Revisión trimestral",
-                     *             "recorded_at": "2026-12-07T14:00:00Z"
-                     *           },
-                     *           "follow_ups": [
-                     *             {
-                     *               "id": 4,
-                     *               "status": "progressed",
-                     *               "quote": "el calendario de la campaña ya está casi listo",
-                     *               "at_ms": 95000,
-                     *               "segment_id": 512,
-                     *               "meeting": {
-                     *                 "id": 9,
-                     *                 "title": "Seguimiento semanal",
-                     *                 "recorded_at": "2026-12-14T14:00:00Z"
-                     *               }
-                     *             }
-                     *           ]
+                     *           "number": 15,
+                     *           "author": "user",
+                     *           "summary": "Editó el título de la diapositiva 3",
+                     *           "run_id": null,
+                     *           "slide_ids": [
+                     *             103
+                     *           ],
+                     *           "created_at": "2026-12-07T15:02:11Z",
+                     *           "undone_at": null,
+                     *           "can_restore": false,
+                     *           "can_revert": true
+                     *         },
+                     *         {
+                     *           "id": 87,
+                     *           "number": 14,
+                     *           "author": "agent",
+                     *           "summary": "«La diapositiva 4 en dos columnas»",
+                     *           "run_id": 12,
+                     *           "slide_ids": [
+                     *             104
+                     *           ],
+                     *           "created_at": "2026-12-07T14:58:40Z",
+                     *           "undone_at": null,
+                     *           "can_restore": true,
+                     *           "can_revert": true
                      *         }
-                     *       ]
+                     *       ],
+                     *       "next_cursor": null
                      *     }
                      */
                     "application/json": {
-                        items: components["schemas"]["Task"][];
+                        items: components["schemas"]["Revision"][];
+                        next_cursor: components["schemas"]["Cursor"];
                     };
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    getTaskFilters: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The filter options with their count of open tasks */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TaskFilters"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    updateTask: {
+    undo: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                taskId: components["parameters"]["TaskId"];
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
             };
             cookie?: never;
         };
@@ -3258,21 +3443,790 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "done": true
+                 *       "revision": 15
                  *     }
                  */
-                "application/json": components["schemas"]["TaskInput"];
+                "application/json": components["schemas"]["RevisionInput"];
             };
         };
         responses: {
-            /** @description The task as it is now */
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    redo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "revision": 16
+                 *     }
+                 */
+                "application/json": components["schemas"]["RevisionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    restoreRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                revisionId: components["parameters"]["RevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "revision": 15
+                 *     }
+                 */
+                "application/json": components["schemas"]["RevisionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revertRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                revisionId: components["parameters"]["RevisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "revision": 15
+                 *     }
+                 */
+                "application/json": components["schemas"]["RevisionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PresentationOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. An invalid one is rejected with invalid_data. */
+                before?: components["parameters"]["Before"];
+            };
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of messages */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Task"];
+                    "application/json": {
+                        items: components["schemas"]["Message"][];
+                        next_cursor: components["schemas"]["Cursor"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "message": "En este gráfico compara solo el Norte y el Sur.",
+                 *       "selection": {
+                 *         "slide_id": 103,
+                 *         "element_id": "e2"
+                 *       },
+                 *       "uploads": []
+                 *     }
+                 */
+                "application/json": components["schemas"]["RunInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["RunAccepted"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["FileTooLarge"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    streamRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["RunStream"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run, cancelled */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    retryRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["RunAccepted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    confirmRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["RunAccepted"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    acceptOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved preference */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preference"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    dismissOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                offerId: components["parameters"]["OfferId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources, in the order they were attached */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Source"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    attachSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "upload_id": 40
+                 *     }
+                 */
+                "application/json": components["schemas"]["AttachInput"];
+            };
+        };
+        responses: {
+            /** @description The source */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Source"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                sourceId: components["parameters"]["SourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tables */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Dataset"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    attachDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "upload_id": 41,
+                 *       "sheet": "Ventas"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DatasetInput"];
+            };
+        };
+        responses: {
+            /** @description The table */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dataset"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "sheet": null,
+                 *       "column_types": [
+                 *         {
+                 *           "key": "codigo_postal",
+                 *           "type": "text"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["DatasetPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["DatasetChangeOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    replaceDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "upload_id": 52,
+                 *       "sheet": "Ventas"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DatasetInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["DatasetChangeOk"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    findingToSlide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                datasetId: components["parameters"]["DatasetId"];
+                /** @description Key of the finding inside its table, like h2 */
+                findingId: components["parameters"]["FindingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "revision": 15,
+                 *       "position": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["FindingSlideInput"];
+            };
+        };
+        responses: {
+            /** @description The new slide */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlideChange"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The images */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Asset"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    attachImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "upload_id": 43
+                 *     }
+                 */
+                "application/json": components["schemas"]["AttachInput"];
+            };
+        };
+        responses: {
+            /** @description The image */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Image"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "format": "pptx"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ExportInput"];
+            };
+        };
+        responses: {
+            /** @description The export, queued */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -3283,20 +4237,20 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    searchLibrary: {
+    getExport: {
         parameters: {
-            query: {
-                q: string;
-                /** @description The `next_cursor` of the previous page. An invalid one is rejected with invalid_data. */
-                before?: components["parameters"]["Before"];
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description A page of results */
+            /** @description The export */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
@@ -3305,66 +4259,86 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "items": [
-                     *         {
-                     *           "kind": "screen",
-                     *           "meeting": {
-                     *             "id": 7,
-                     *             "title": "Revisión trimestral",
-                     *             "recorded_at": "2026-12-07T14:00:00Z"
-                     *           },
-                     *           "at_ms": 15000,
-                     *           "segment_id": null,
-                     *           "scene_id": 31,
-                     *           "speaker": null,
-                     *           "text": "Ventas +12 por ciento. Región norte por debajo de la meta",
-                     *           "highlights": [
-                     *             {
-                     *               "start": 0,
-                     *               "end": 6
-                     *             }
-                     *           ]
-                     *         },
-                     *         {
-                     *           "kind": "speech",
-                     *           "meeting": {
-                     *             "id": 7,
-                     *             "title": "Revisión trimestral",
-                     *             "recorded_at": "2026-12-07T14:00:00Z"
-                     *           },
-                     *           "at_ms": 13807,
-                     *           "segment_id": 303,
-                     *           "scene_id": null,
-                     *           "speaker": {
-                     *             "id": 21,
-                     *             "number": 1,
-                     *             "label": "Lucía"
-                     *           },
-                     *           "text": "Como ven en pantalla, las ventas crecieron un 12 % respecto al trimestre anterior.",
-                     *           "highlights": [
-                     *             {
-                     *               "start": 30,
-                     *               "end": 36
-                     *             }
-                     *           ]
-                     *         }
-                     *       ],
-                     *       "next_cursor": null
+                     *       "id": 9,
+                     *       "format": "pptx",
+                     *       "status": "ready",
+                     *       "revision": 15,
+                     *       "file_name": "Resultados comerciales 2026.pptx",
+                     *       "byte_size": 412880,
+                     *       "failure": null,
+                     *       "created_at": "2026-12-07T15:10:02Z",
+                     *       "finished_at": "2026-12-07T15:10:03Z",
+                     *       "expires_at": "2026-12-08T15:10:03Z"
                      *     }
                      */
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    downloadExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of the presentation */
+                id: components["parameters"]["PresentationId"];
+                exportId: components["parameters"]["ExportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    "Content-Disposition": components["headers"]["ContentDisposition"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
-                        items: components["schemas"]["SearchHit"][];
-                        next_cursor: components["schemas"]["Cursor"];
+                        items: components["schemas"]["Template"][];
                     };
                 };
             };
-            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    askLibrary: {
+    importTemplate: {
         parameters: {
             query?: never;
             header?: never;
@@ -3375,27 +4349,205 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "messages": [
-                 *         {
-                 *           "role": "user",
-                 *           "content": "¿Qué quedó pendiente con Martín?"
-                 *         }
-                 *       ]
+                 *       "upload_id": 44,
+                 *       "name": "Instituto Ejemplo",
+                 *       "family": "academic"
                  *     }
                  */
-                "application/json": components["schemas"]["AskInput"];
+                "application/json": components["schemas"]["TemplateImport"];
             };
         };
         responses: {
-            200: components["responses"]["AskStream"];
+            /** @description The template with its import report */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 12,
+                     *       "name": "Instituto Ejemplo",
+                     *       "origin": "pptx",
+                     *       "builtin_key": null,
+                     *       "own": true,
+                     *       "theme": {
+                     *         "family": "academic",
+                     *         "colors": {
+                     *           "background": "#FAF7F2",
+                     *           "surface": "#FFFFFF",
+                     *           "text": "#1F1A17",
+                     *           "muted": "#6B625C",
+                     *           "primary": "#7A1E3A",
+                     *           "on_primary": "#FFFFFF",
+                     *           "accent": "#D98E04",
+                     *           "grid": "#E6DFD6"
+                     *         },
+                     *         "palette": [
+                     *           "#7A1E3A",
+                     *           "#D98E04",
+                     *           "#2F6F8F",
+                     *           "#5C8A3A",
+                     *           "#8C5A9E",
+                     *           "#B5503C"
+                     *         ],
+                     *         "fonts": {
+                     *           "heading": {
+                     *             "web": "Montserrat",
+                     *             "office": "Montserrat"
+                     *           },
+                     *           "body": {
+                     *             "web": "Open Sans",
+                     *             "office": "Open Sans"
+                     *           }
+                     *         },
+                     *         "logo_asset_id": 77,
+                     *         "transition": "fade"
+                     *       },
+                     *       "import_report": {
+                     *         "colors_from": "theme",
+                     *         "fonts": [
+                     *           {
+                     *             "role": "heading",
+                     *             "original": "Montserrat",
+                     *             "web": "Montserrat",
+                     *             "office": "Montserrat",
+                     *             "match": "same"
+                     *           },
+                     *           {
+                     *             "role": "body",
+                     *             "original": "Open Sans",
+                     *             "web": "Open Sans",
+                     *             "office": "Open Sans",
+                     *             "match": "same"
+                     *           }
+                     *         ],
+                     *         "logo_found": true,
+                     *         "contrast_adjusted": false,
+                     *         "notes": []
+                     *       },
+                     *       "created_at": "2026-12-07T15:20:00Z",
+                     *       "updated_at": "2026-12-07T15:20:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    getAskSuggestions: {
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    renameTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Instituto Ejemplo 2027"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TemplatePatch"];
+            };
+        };
+        responses: {
+            /** @description The template */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getTemplateLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: components["parameters"]["TemplateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Image"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPreferences: {
         parameters: {
             query?: never;
             header?: never;
@@ -3404,255 +4556,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The suggestions */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: string[];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The meeting, read only */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedMeeting"];
-                };
-            };
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedMeetingMedia: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Media"];
-            206: components["responses"]["MediaRange"];
-            404: components["responses"]["ShareNotFound"];
-            /** @description The range is not satisfiable */
-            416: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedMeetingPoster: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Jpeg"];
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedMeetingSubtitles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Subtitles"];
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedTranscript: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Transcript"];
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    listSharedSpeakers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The speakers ordered by number */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Speaker"][];
-                    };
-                };
-            };
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    listSharedScenes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Scenes"];
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedSceneImage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-                sceneId: components["parameters"]["SceneId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Jpeg"];
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedSceneThumbnail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-                sceneId: components["parameters"]["SceneId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["Jpeg"];
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedNotes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The notes, read only */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SharedNotes"];
-                };
-            };
-            404: components["responses"]["ShareNotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    getSharedClip: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The secret part of a share link, 32 random bytes in base64url */
-                token: components["parameters"]["ShareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The clip with its meeting of origin and its moment */
+            /** @description The preferences */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestId"];
@@ -3661,31 +4565,257 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "title": "Calendario de la campaña",
-                     *       "start_ms": 32410,
-                     *       "end_ms": 38300,
-                     *       "width": 1920,
-                     *       "height": 1080,
-                     *       "meeting": {
-                     *         "title": "Revisión trimestral",
-                     *         "recorded_at": "2026-12-07T14:00:00Z"
-                     *       }
+                     *       "items": [
+                     *         {
+                     *           "id": 3,
+                     *           "category": "language_tone",
+                     *           "text": "Sin emojis.",
+                     *           "origin": "offer",
+                     *           "presentation": {
+                     *             "id": 1,
+                     *             "title": "Resultados comerciales 2026"
+                     *           },
+                     *           "created_at": "2026-12-07T15:05:00Z",
+                     *           "updated_at": "2026-12-07T15:05:00Z"
+                     *         },
+                     *         {
+                     *           "id": 4,
+                     *           "category": "content",
+                     *           "text": "Máximo cuatro viñetas por diapositiva.",
+                     *           "origin": "manual",
+                     *           "presentation": null,
+                     *           "created_at": "2026-12-06T10:00:00Z",
+                     *           "updated_at": "2026-12-06T10:00:00Z"
+                     *         }
+                     *       ]
                      *     }
                      */
-                    "application/json": components["schemas"]["SharedClip"];
+                    "application/json": {
+                        items: components["schemas"]["Preference"][];
+                    };
                 };
             };
-            404: components["responses"]["ShareNotFound"];
+            401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
-    getSharedClipVideo: {
+    createPreference: {
         parameters: {
-            query?: {
-                /** @description With true, the response carries `Content-Disposition attachment` with the title of the clip as the file name */
-                download?: components["parameters"]["Download"];
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "category": "charts",
+                 *       "text": "Gráficos de barras horizontales cuando las categorías tienen nombres largos."
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreferenceInput"];
             };
+        };
+        responses: {
+            /** @description The preference */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preference"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deletePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preferenceId: components["parameters"]["PreferenceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updatePreference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preferenceId: components["parameters"]["PreferenceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "category": "content",
+                 *       "text": "Máximo tres viñetas por diapositiva."
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreferenceInput"];
+            };
+        };
+        responses: {
+            /** @description The preference */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preference"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setFavoriteTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "template_id": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["FavoriteTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The account with its favorite template */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listExamples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The examples */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExampleSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getExample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: components["parameters"]["ExampleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The example */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Example"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    copyExample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: components["parameters"]["ExampleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new presentation */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Presentation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getShared: {
+        parameters: {
+            query?: never;
             header?: never;
             path: {
                 /** @description The secret part of a share link, 32 random bytes in base64url */
@@ -3695,18 +4825,37 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["ClipVideo"];
-            206: components["responses"]["MediaRange"];
-            404: components["responses"]["ShareNotFound"];
-            /** @description The range is not satisfiable */
-            416: {
+            /** @description The presentation */
+            200: {
                 headers: {
+                    "X-Request-ID": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SharedPresentation"];
+                };
             };
+            404: components["responses"]["ShareNotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getSharedImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of a share link, 32 random bytes in base64url */
+                token: components["parameters"]["ShareToken"];
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Image"];
+            404: components["responses"]["ShareNotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

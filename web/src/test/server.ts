@@ -1,12 +1,8 @@
 import { setupServer } from "msw/node";
-import type { Scenario } from "@/test/data.ts";
-import { createHandlers, createMock, type Mock } from "@/test/handlers.ts";
+import { createHandlers, type MockOptions } from "@/test/handlers.ts";
 
-export let mock: Mock = createMock("rich", true);
-
-export function resetMock(scenario: Scenario = "rich", signedIn = true): Mock {
-  mock = createMock(scenario, signedIn);
-  return mock;
+export function createServer(options: Partial<MockOptions> = {}) {
+  return setupServer(
+    ...createHandlers({ scenario: "rich", signedIn: true, delayMs: 0, failing: [], slowGeneration: false, ...options }),
+  );
 }
-
-export const server = setupServer(...createHandlers(() => mock));

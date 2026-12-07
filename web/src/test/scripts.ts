@@ -1,139 +1,384 @@
-export type Line = { speaker: number; text: string };
+import type { Element, Offer, Outline, Revision, Run, Slide, Step } from "@/lib/types.ts";
+import { decks } from "@/test/decks.ts";
+import { presentationOf, type Record, type RunState } from "@/test/world.ts";
 
-export const quarterlyReview: Line[] = [
-  {
-    speaker: 1,
-    text: "Hola a todos, soy Lucía, de ventas. Empecemos con los resultados del trimestre, que ya tienen en la pantalla.",
-  },
-  {
-    speaker: 2,
-    text: "Buenos días. Antes de entrar en cifras, ¿alguien puede confirmar que el reporte incluye las devoluciones de octubre?",
-  },
-  {
-    speaker: 1,
-    text: "Sí, quedaron incluidas. Como ven en pantalla, las ventas crecieron un 12 % respecto al trimestre anterior y el margen se mantuvo estable.",
-  },
-  {
-    speaker: 1,
-    text: "El crecimiento viene sobre todo de los clientes recurrentes: casi dos tercios de lo vendido salió de cuentas que ya teníamos.",
-  },
-  { speaker: 2, text: "Eso es buena señal. ¿Y la región norte? En el gráfico se ve por debajo de la meta." },
-  {
-    speaker: 1,
-    text: "Es el punto débil. La región norte quedó en el 78 % de la meta, principalmente por el retraso en las entregas de noviembre.",
-  },
-  {
-    speaker: 3,
-    text: "Perdón que me sume tarde, soy Ana, de marketing. Si me permiten, creo que la campaña del norte salió demasiado tarde.",
-  },
-  {
-    speaker: 2,
-    text: "Coincido, Ana. La campaña debía arrancar en octubre y arrancó en la tercera semana de noviembre.",
-  },
-  { speaker: 1, text: "Entonces propongo mover la campaña del norte a enero, cuando el inventario ya esté repuesto." },
-  {
-    speaker: 2,
-    text: "De acuerdo. Si la movemos a enero, necesitamos un calendario nuevo con fechas de entrega confirmadas.",
-  },
-  { speaker: 3, text: "Yo puedo preparar el nuevo calendario de la campaña. Lo tendría para el viernes." },
-  {
-    speaker: 1,
-    text: "Perfecto, queda acordado: la campaña del norte pasa a enero y Ana prepara el calendario para el viernes.",
-  },
-  {
-    speaker: 1,
-    text: "Pasemos a los costos logísticos. En la siguiente diapositiva ven que el costo por envío subió un 8 %.",
-  },
-  {
-    speaker: 2,
-    text: "Esa alza se explica por el cambio de transportista. Estamos renegociando la tarifa con el proveedor actual.",
-  },
-  { speaker: 1, text: "¿Para cuándo tendríamos una respuesta del proveedor?" },
-  {
-    speaker: 2,
-    text: "Les escribí esta mañana. Si responde esta semana, puedo traer las nuevas tarifas a la próxima reunión.",
-  },
-  {
-    speaker: 1,
-    text: "Bien. Martín, entonces tú das seguimiento a la tarifa del transportista y la traes la semana próxima.",
-  },
-  {
-    speaker: 1,
-    text: "Último tema: el presupuesto del próximo año. La propuesta es mantener el gasto de marketing y subir el inventario un 15 %.",
-  },
-  {
-    speaker: 3,
-    text: "Para marketing me parece razonable, siempre que podamos reasignar si el norte reacciona antes de lo previsto.",
-  },
-  { speaker: 2, text: "En inventario el 15 % cubre la demanda esperada, pero el almacén del sur ya está casi lleno." },
-  {
-    speaker: 1,
-    text: "Entonces revisemos la capacidad del almacén antes de cerrar la cifra. Yo me encargo de pedir ese dato.",
-  },
-  { speaker: 2, text: "Perfecto. Con eso tenemos lo que necesitamos para la reunión de presupuesto." },
-  { speaker: 1, text: "Gracias a todos. Cierro la reunión; en la pantalla queda el resumen de pendientes." },
-];
+type Event = { event: string; data: unknown };
 
-export const weeklyFollowUp: Line[] = [
-  { speaker: 1, text: "Buenas, retomamos lo de la semana pasada. Ana, ¿cómo va el calendario de la campaña?" },
-  { speaker: 2, text: "Yo ya tengo novedades. La tarifa del transportista quedó cerrada con un descuento del 5 %." },
-  { speaker: 3, text: "El calendario de la campaña ya está casi listo, me faltan las fechas de dos tiendas." },
-  { speaker: 1, text: "Muy bien. Y del almacén del sur, ¿llegó el dato de capacidad?" },
-  { speaker: 2, text: "Todavía no tenemos el dato del almacén, el encargado está de viaje hasta el jueves." },
-  { speaker: 1, text: "Entonces seguimos bloqueados con eso. Lo retomamos en cuanto llegue." },
-  { speaker: 3, text: "Mientras tanto avanzo con los textos de la campaña para que no se frene." },
-  { speaker: 1, text: "Gracias a los dos. Nos vemos la semana próxima." },
-];
+export type ScriptEntry = RunState["script"][number];
 
-export const supplierInterview: Line[] = [
-  { speaker: 1, text: "Gracias por recibirnos. Queremos entender cómo calculan las tarifas por volumen." },
-  {
-    speaker: 2,
-    text: "Claro. Trabajamos con tres tramos: hasta cien envíos, hasta quinientos y más de quinientos al mes.",
-  },
-  { speaker: 1, text: "¿Y el tramo se renegocia cada año o se ajusta según el movimiento real?" },
-  { speaker: 2, text: "Se revisa cada seis meses. Si el volumen sube, el descuento se aplica desde el mes siguiente." },
-  { speaker: 1, text: "Perfecto. Les mandamos una propuesta por escrito con los volúmenes que proyectamos." },
-  { speaker: 2, text: "Nos viene bien. Con eso preparamos las condiciones antes de fin de mes." },
-];
+const stepTools = {
+  read: "read_source",
+  query: "query_data",
+  outline: "set_outline",
+  create: "create_slide",
+  update: "update_slide",
+} as const;
 
-export const prototypeDemo: Line[] = [
-  {
-    speaker: 1,
-    text: "Les muestro el prototipo en el celular. Aquí se ve la pantalla de inicio con las reuniones recientes.",
-  },
-  { speaker: 2, text: "Se ve limpio. ¿El botón de grabar siempre está a la mano?" },
-  { speaker: 1, text: "Sí, queda fijo abajo. Al tocarlo pide permiso para el micrófono y empieza a grabar." },
-  { speaker: 2, text: "¿Y qué pasa si se corta la conexión a la mitad de una grabación?" },
-  { speaker: 1, text: "La grabación se guarda en el teléfono y se sube sola cuando vuelve la red." },
-];
+export function emptyRun(id: number, kind: Run["kind"]): Run {
+  return {
+    id,
+    kind,
+    status: "running",
+    text: "",
+    steps: [],
+    outline: null,
+    slide_ids: [],
+    applied_preferences: [],
+    offer: null,
+    confirmation: null,
+    suggestions: [],
+    failure: null,
+    revision_id: null,
+    can_undo: false,
+    created_at: new Date().toISOString(),
+    finished_at: null,
+  };
+}
 
-export const onboardingWorkshop: Line[] = [
-  {
-    speaker: 1,
-    text: "Bienvenidos al taller. Hoy vamos a recorrer las primeras dos semanas de una persona nueva en el equipo.",
-  },
-  {
-    speaker: 2,
-    text: "Empecemos por la primera semana: accesos, herramientas y una reunión con cada responsable de área.",
-  },
-  { speaker: 1, text: "La segunda semana ya incluye una tarea real, acompañada, con revisión al final del viernes." },
-  {
-    speaker: 2,
-    text: "Lo importante es que nadie tenga que preguntar dónde está cada cosa. Todo vive en una sola guía.",
-  },
-  { speaker: 1, text: "Quedamos en revisar la guía con las dudas de esta ronda y publicarla la próxima semana." },
-];
+function entry(at: number, event: Event, apply: (record: Record) => void = () => undefined): ScriptEntry {
+  return { at, event, apply };
+}
 
-export const retrospective: Line[] = [
-  { speaker: 1, text: "Cerramos octubre. ¿Qué salió bien y qué queremos cambiar?" },
-  { speaker: 2, text: "Salió bien el ritmo de entregas. Cambiaría la forma en que estimamos las tareas grandes." },
-  { speaker: 1, text: "Anotado. Probemos estimar por tamaño en lugar de por horas durante el próximo mes." },
-  { speaker: 2, text: "Me parece bien. Lo revisamos en la retrospectiva de noviembre." },
-];
+function positions(record: Record) {
+  return record.slides.map((slide) => ({ slide_id: slide.id, position: slide.position }));
+}
 
-export const sprintClose: Line[] = [
-  { speaker: 1, text: "Cerramos el sprint. Se terminaron nueve de las once historias comprometidas." },
-  { speaker: 2, text: "Las dos que faltan dependen de la integración con pagos, que sigue en revisión." },
-  { speaker: 1, text: "Las movemos al siguiente sprint con prioridad alta." },
-];
+function pushRevision(
+  record: Record,
+  author: Revision["author"],
+  summary: string,
+  slideIds: number[],
+  runId: number | null,
+  before: Slide[],
+) {
+  record.revision += 1;
+  record.snapshots.push({
+    revision: record.revision,
+    before,
+    after: structuredClone(record.slides),
+    theme: record.theme,
+  });
+  record.revisions.unshift({
+    id: record.revision,
+    number: record.revision,
+    author,
+    summary,
+    run_id: runId,
+    slide_ids: slideIds,
+    created_at: new Date().toISOString(),
+    undone_at: null,
+    can_restore: true,
+    can_revert: author === "agent",
+  });
+  record.updatedAt = new Date().toISOString();
+}
+
+function step(run: Run, tool: Step["tool"], summary: string, status: Step["status"], slideIds: number[]): Step {
+  const existing = run.steps.length + 1;
+  return { id: run.id * 100 + existing, position: existing, tool, summary, status, slide_ids: slideIds, error: null };
+}
+
+function patchRun(record: Record, change: (run: Run) => void) {
+  if (record.activeRun !== null) {
+    change(record.activeRun.run);
+  }
+}
+
+function finish(
+  status: "completed" | "awaiting_confirmation",
+  suggestions: string[],
+  extra: (run: Run) => void = () => undefined,
+): ScriptEntry {
+  return entry(500, { event: "done", data: {} }, (current) => {
+    patchRun(current, (run) => {
+      run.status = status;
+      run.suggestions = suggestions;
+      run.can_undo = status === "completed";
+      run.finished_at = new Date().toISOString();
+      run.revision_id = current.revision;
+      extra(run);
+    });
+    const active = current.activeRun;
+    if (active !== null) {
+      const last = active.script[active.script.length - 1];
+      if (last !== undefined) {
+        last.event.data = { status, revision: current.revision, can_undo: status === "completed" };
+      }
+    }
+  });
+}
+
+function addStep(
+  _record: Record,
+  at: number,
+  tool: Step["tool"],
+  summary: string,
+  slideIds: number[] = [],
+): ScriptEntry[] {
+  const holder: { value: Step | null } = { value: null };
+  const begin = entry(at, { event: "step", data: null }, (current) => {
+    patchRun(current, (run) => {
+      holder.value = step(run, tool, summary, "running", slideIds);
+      run.steps.push(holder.value);
+    });
+  });
+  const end = entry(650, { event: "step", data: null }, (current) => {
+    patchRun(current, (run) => {
+      if (holder.value !== null) {
+        holder.value.status = "done";
+        run.slide_ids = [...new Set([...run.slide_ids, ...slideIds])];
+      }
+    });
+  });
+  const wire = (item: ScriptEntry) => {
+    Object.defineProperty(item.event, "data", { get: () => holder.value, configurable: true, enumerable: true });
+  };
+  wire(begin);
+  wire(end);
+  return [begin, end];
+}
+
+function wordsOf(prompt: string): string {
+  const cleaned = prompt
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.:;,]+$/, "");
+  const head = cleaned.split(/[,.;:]/)[0] ?? cleaned;
+  const text = head.length > 64 ? `${head.slice(0, 61).trimEnd()}…` : head;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function generationScript(record: Record, prompt: string, fail: boolean): ScriptEntry[] {
+  const source = decks[1 + (record.id % 4)] ?? decks[0];
+  const deck = source ?? decks[0];
+  if (deck === undefined) {
+    return [];
+  }
+  const picked = deck.slides.slice(0, 7).map((slide) => structuredClone(slide));
+  const headline = wordsOf(prompt);
+  const entries: ScriptEntry[] = [];
+  entries.push(
+    entry(400, { event: "text", data: { text: "Voy a armar la presentación con lo que adjuntaste. " } }, (current) =>
+      patchRun(current, (run) => (run.text += "Voy a armar la presentación con lo que adjuntaste. ")),
+    ),
+  );
+  entries.push(...addStep(record, 600, stepTools.read, "Leyó los archivos adjuntos"));
+  entries.push(...addStep(record, 300, stepTools.query, "Consultó los datos y calculó las cifras clave"));
+  const outline: Outline = {
+    title: headline,
+    slides: picked.map((slide, position) => ({
+      position: position + 1,
+      title: slide.elements.find((element) => element.type === "title")?.text ?? `Diapositiva ${position + 1}`,
+      layout: slide.layout,
+    })),
+    applied_preferences: [{ id: 1, text: "Escribe en español neutro, sin voseo y con tono formal." }],
+  };
+  entries.push(
+    entry(500, { event: "outline", data: outline }, (current) =>
+      patchRun(current, (run) => {
+        run.outline = outline;
+        run.applied_preferences = outline.applied_preferences;
+      }),
+    ),
+  );
+  entries.push(
+    entry(
+      300,
+      {
+        event: "presentation",
+        data: {
+          title: headline,
+          template: presentationOf(record).template,
+          theme: record.theme,
+          revision: record.revision,
+        },
+      },
+      (current) => {
+        current.title = headline;
+      },
+    ),
+  );
+  picked.forEach((slide, position) => {
+    const id = record.id * 100 + 60 + position;
+    slide.id = id;
+    slide.position = position + 1;
+    entries.push(...addStep(record, 500, stepTools.create, `Creó la diapositiva ${position + 1}`, [id]));
+    const slideEntry = entry(0, { event: "slide", data: null }, (current) => {
+      current.slides.push(slide);
+      current.revision += 1;
+    });
+    Object.defineProperty(slideEntry.event, "data", {
+      get: () => ({
+        change: "created",
+        slide_id: id,
+        slide,
+        positions: [...record.slides.map((entryItem) => ({ slide_id: entryItem.id, position: entryItem.position }))],
+        revision: record.revision,
+      }),
+      configurable: true,
+      enumerable: true,
+    });
+    entries.push(slideEntry);
+  });
+  const failing = fail ? entries.length - 3 : null;
+  if (failing !== null) {
+    const kept = entries.slice(0, failing);
+    kept.push(
+      entry(
+        600,
+        {
+          event: "error",
+          data: {
+            error: "La IA no respondió a tiempo. Puedes reintentar y se conserva lo que ya se armó.",
+            code: "ai_unavailable",
+          },
+        },
+        (current) =>
+          patchRun(current, (run) => {
+            run.status = "failed";
+            run.failure = {
+              error: "La IA no respondió a tiempo. Puedes reintentar y se conserva lo que ya se armó.",
+              code: "ai_unavailable",
+            };
+            run.finished_at = new Date().toISOString();
+          }),
+      ),
+    );
+    return kept;
+  }
+  const text =
+    "Armé 7 diapositivas con la plantilla elegida. Las cifras vienen de tus datos y cada una muestra su origen al pasar el cursor.";
+  entries.push(
+    entry(500, { event: "text", data: { text } }, (current) => patchRun(current, (run) => (run.text += text))),
+  );
+  entries.push(
+    finish("completed", ["Agrega una diapositiva con los riesgos", "Hazla más corta, de 5 diapositivas"], () => {
+      pushRevision(
+        record,
+        "agent",
+        prompt,
+        picked.map((slide) => slide.id),
+        record.activeRun?.run.id ?? null,
+        [],
+      );
+    }),
+  );
+  return entries;
+}
+
+function firstEditable(slide: Slide): Element | undefined {
+  return (
+    slide.elements.find((element) => element.type === "bullets") ??
+    slide.elements.find((element) => element.type === "text") ??
+    slide.elements.find((element) => element.type === "title")
+  );
+}
+
+export function chatScript(
+  record: Record,
+  message: string,
+  selection: { slide_id: number; element_id: string | null } | null,
+  fail: boolean,
+): ScriptEntry[] {
+  const target = record.slides.find((slide) => slide.id === selection?.slide_id) ?? record.slides[0];
+  const entries: ScriptEntry[] = [];
+  const confirmWords = /elimina|borra|quita todo|rehaz/i.test(message);
+  entries.push(...addStep(record, 500, stepTools.read, "Revisó la diapositiva y las fuentes"));
+  if (fail) {
+    entries.push(
+      entry(
+        600,
+        {
+          event: "error",
+          data: { error: "La IA no respondió a tiempo. Reintenta para continuar.", code: "ai_unavailable" },
+        },
+        (current) =>
+          patchRun(current, (run) => {
+            run.status = "failed";
+            run.failure = { error: "La IA no respondió a tiempo. Reintenta para continuar.", code: "ai_unavailable" };
+            run.finished_at = new Date().toISOString();
+          }),
+      ),
+    );
+    return entries;
+  }
+  if (confirmWords && target !== undefined) {
+    entries.push(
+      entry(
+        500,
+        {
+          event: "confirmation",
+          data: {
+            summary: `Reharía las diapositivas ${target.position} a ${Math.min(target.position + 2, record.slides.length)}: cambiaría sus textos y su diseño.`,
+            slide_ids: record.slides.slice(target.position - 1, target.position + 2).map((slide) => slide.id),
+          },
+        },
+        (current) =>
+          patchRun(current, (run) => {
+            run.confirmation = {
+              summary: `Reharía las diapositivas ${target.position} a ${Math.min(target.position + 2, record.slides.length)}: cambiaría sus textos y su diseño.`,
+              slide_ids: current.slides.slice(target.position - 1, target.position + 2).map((slide) => slide.id),
+            };
+          }),
+      ),
+    );
+    entries.push(finish("awaiting_confirmation", []));
+    return entries;
+  }
+  if (target !== undefined) {
+    const before = structuredClone(record.slides);
+    entries.push(...addStep(record, 400, stepTools.update, `Cambió la diapositiva ${target.position}`, [target.id]));
+    const slideEntry = entry(0, { event: "slide", data: null }, (current) => {
+      const slide = current.slides.find((entryItem) => entryItem.id === target.id);
+      const element = slide === undefined ? undefined : firstEditable(slide);
+      if (slide !== undefined && element !== undefined) {
+        if (element.type === "bullets") {
+          element.items = [...element.items.slice(0, 3), `Ajustado según lo pedido: ${message.slice(0, 60)}`];
+        } else if (element.type === "text" || element.type === "title") {
+          element.text = `${element.text.replace(/ \(ajustado\)$/, "")} (ajustado)`;
+        }
+      }
+      current.revision += 1;
+    });
+    Object.defineProperty(slideEntry.event, "data", {
+      get: () => ({
+        change: "updated",
+        slide_id: target.id,
+        slide: record.slides.find((entryItem) => entryItem.id === target.id) ?? null,
+        positions: positions(record),
+        revision: record.revision,
+      }),
+      configurable: true,
+      enumerable: true,
+    });
+    entries.push(slideEntry);
+    const text = `Listo: ajusté la diapositiva ${target.position}. Las demás quedaron igual.`;
+    entries.push(
+      entry(400, { event: "text", data: { text } }, (current) => patchRun(current, (run) => (run.text += text))),
+    );
+    const offer: Offer = {
+      id: record.id * 1000 + record.revision,
+      category: "content",
+      text: "Mantener este ajuste en mis próximas presentaciones.",
+      status: "pending",
+    };
+    entries.push(
+      entry(300, { event: "offer", data: offer }, (current) => patchRun(current, (run) => (run.offer = offer))),
+    );
+    entries.push(
+      finish("completed", ["Compara solo dos regiones en el gráfico", "Agrega una diapositiva de cierre"], () => {
+        pushRevision(
+          record,
+          "agent",
+          `Cambió la diapositiva ${target.position}`,
+          [target.id],
+          record.activeRun?.run.id ?? null,
+          before,
+        );
+      }),
+    );
+  }
+  return entries;
+}
+
+export { presentationOf };

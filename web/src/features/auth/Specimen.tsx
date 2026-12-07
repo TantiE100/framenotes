@@ -1,130 +1,79 @@
-import { speakerColor } from "@/lib/speakers.model.ts";
+import { Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import { specimenPrompt, specimenSlides, specimenSteps, specimenTheme } from "@/features/auth/specimen.model.ts";
+import type { Slide } from "@/lib/types.ts";
+import { SlideProvider, useThemeFonts } from "@/slides/provider.tsx";
+import { SlideView } from "@/slides/Slide.tsx";
 
-const lanes = [
-  {
-    number: 1,
-    blocks: [
-      [0, 14],
-      [18, 30],
-      [38, 52],
-      [58, 66],
-      [82, 100],
-    ],
-  },
-  {
-    number: 2,
-    blocks: [
-      [14, 18],
-      [30, 38],
-      [52, 58],
-      [70, 82],
-    ],
-  },
-  {
-    number: 3,
-    blocks: [
-      [66, 70],
-      [76, 80],
-    ],
-  },
-] as const;
-
-const lines = [
-  {
-    time: "00:12",
-    number: 1,
-    name: "Lucía",
-    text: "Como ven en pantalla, las ventas crecieron un 12 % respecto al trimestre anterior",
-  },
-  {
-    time: "00:31",
-    number: 2,
-    name: "Martín",
-    text: "Eso es buena señal. ¿Y la región norte? En el gráfico se ve por debajo de la meta.",
-  },
-  {
-    time: "00:45",
-    number: 1,
-    name: "Lucía",
-    text: "Es el punto débil. Quedó en el 78 % de la meta por el retraso en las entregas.",
-  },
-  { time: "01:02", number: 3, name: "Ana", text: "Creo que la campaña del norte salió demasiado tarde." },
-  { time: "01:18", number: 1, name: "Lucía", text: "Entonces propongo mover la campaña del norte a enero." },
-  {
-    time: "01:34",
-    number: 2,
-    name: "Martín",
-    text: "De acuerdo. Yo pido la tarifa nueva al transportista esta semana.",
-  },
-  {
-    time: "01:52",
-    number: 3,
-    name: "Ana",
-    text: "Y yo preparo el calendario con las fechas de las tiendas para el viernes.",
-  },
-  {
-    time: "02:10",
-    number: 1,
-    name: "Lucía",
-    text: "Perfecto. Queda anotado, y lo revisamos en el seguimiento semanal.",
-  },
-  {
-    time: "02:27",
-    number: 2,
-    name: "Martín",
-    text: "Antes de cerrar: falta validar la capacidad del almacén del sur.",
-  },
-] as const;
+const tick = 1000;
+const firstSlide = specimenSlides[0] as Slide;
+const noImages = () => null;
 
 export function Specimen() {
+  const ready = useThemeFonts(specimenTheme);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const total = specimenSteps.length + specimenSlides.length + 3;
+    const timer = window.setInterval(() => setStep((current) => (current + 1) % (total + 2)), tick);
+    return () => window.clearInterval(timer);
+  }, []);
+  const stepsShown = Math.min(step, specimenSteps.length);
+  const slidesShown = Math.max(0, Math.min(step - specimenSteps.length, specimenSlides.length));
+  const current = Math.max(0, slidesShown - 1);
   return (
-    <div className="specimen" aria-hidden="true">
-      <div className="specimen-lanes">
-        {lanes.map((lane) => (
-          <div className="specimen-lane" key={lane.number}>
-            {lane.blocks.map(([start, end]) => (
-              <span
-                key={start}
-                style={{
-                  left: `${start}%`,
-                  width: `${(end ?? 0) - (start ?? 0)}%`,
-                  background: speakerColor(lane.number),
-                }}
-              />
-            ))}
-          </div>
-        ))}
-        <span className="specimen-playhead" />
-      </div>
-      <p className="eyebrow">Reunión · 3 hablantes · 5 min</p>
-      <h2 className="specimen-title">Revisión trimestral</h2>
-      <p className="specimen-summary">
-        Las ventas crecieron un 12 % impulsadas por los clientes recurrentes, pero la región norte quedó en el 78 % de
-        la meta. El equipo acordó mover la campaña a enero con un calendario nuevo.
+    <div className="specimen">
+      <p className="specimen-prompt">
+        <span className="eyebrow">Pedido</span>
+        {specimenPrompt}
       </p>
-      <ol className="specimen-lines">
-        {lines.map((line, index) => (
-          <li key={line.time} style={{ "--index": index } as React.CSSProperties}>
-            <span className="time">{line.time}</span>
-            <span
-              className="specimen-speaker"
-              style={{ color: `color-mix(in srgb, ${speakerColor(line.number)} 78%, black)` }}
-            >
-              {line.name}
-            </span>
-            <span className="specimen-text">
-              {index === 2 ? (
-                <>
-                  Es el punto débil. Quedó en el <mark className="specimen-now">78 % de la meta</mark> por el retraso en
-                  las entregas.
-                </>
-              ) : (
-                line.text
-              )}
-            </span>
+      <ol className="specimen-steps">
+        {specimenSteps.map((label, position) => (
+          <li key={label} data-state={position < stepsShown ? "done" : "pending"}>
+            <span className="specimen-check">{position < stepsShown ? <Check size={12} /> : null}</span>
+            {label}
           </li>
         ))}
       </ol>
+      <div className="specimen-stage">
+        {ready && slidesShown > 0 ? (
+          <SlideProvider imageUrl={noImages}>
+            <div className="specimen-slide" key={current}>
+              <SlideView
+                slide={specimenSlides[current] ?? firstSlide}
+                theme={specimenTheme}
+                index={current + 1}
+                total={specimenSlides.length}
+                deckTitle="Resultados de ventas 2026"
+                animate
+              />
+            </div>
+          </SlideProvider>
+        ) : (
+          <div className="specimen-wait" />
+        )}
+      </div>
+      <div className="specimen-strip">
+        {specimenSlides.map((entry, position) => (
+          <div
+            key={entry.id}
+            className="specimen-thumb"
+            data-shown={position < slidesShown || undefined}
+            data-current={position === current && slidesShown > 0 ? "" : undefined}
+          >
+            {ready && position < slidesShown ? (
+              <SlideProvider imageUrl={noImages}>
+                <SlideView
+                  slide={entry}
+                  theme={specimenTheme}
+                  index={position + 1}
+                  total={specimenSlides.length}
+                  deckTitle="Resultados de ventas 2026"
+                />
+              </SlideProvider>
+            ) : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

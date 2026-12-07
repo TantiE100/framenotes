@@ -902,3 +902,137 @@ button.chip:hover {
     padding: 0 10px;
   }
 }
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.icon-button:hover {
+  background: rgb(26 25 23 / 7%);
+  color: var(--ink);
+}
+
+.icon-button[data-active] {
+  color: #b8862b;
+}
+
+.link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: rgb(26 25 23 / 4%);
+}
+
+.pills button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--text-13);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pills button[data-selected] {
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(26 25 23 / 12%);
+}
+
+.pills button:disabled {
+  opacity: 0.45;
+}
+
+.banner {
+  padding: 8px var(--gutter);
+  background: var(--highlight);
+  font-size: var(--text-13);
+  text-align: center;
+}
+
+select.input {
+  appearance: auto;
+  padding-right: 8px;
+}
+
+.pop-title {
+  font-size: var(--text-15);
+  font-weight: 600;
+}
+
+.pop-text {
+  color: var(--ink-soft);
+  font-size: var(--text-13);
+}
+
+.share-pop,
+.template-pop {
+  display: grid;
+  gap: 12px;
+  width: min(380px, calc(100vw - 24px));
+  padding: 16px;
+}
+
+.template-pop {
+  width: min(560px, calc(100vw - 24px));
+}
+
+.template-pop .picker {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-auto-columns: unset;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.share-row {
+  display: flex;
+  gap: 8px;
+}
+
+.share-row .input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+}

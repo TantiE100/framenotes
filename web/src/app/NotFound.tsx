@@ -7,10 +7,10 @@ export function NotFound() {
     <main className="page">
       <Empty
         title="No encontramos esta página"
-        text="La dirección no existe o cambió. Vuelve a tu biblioteca para seguir."
+        text="La dirección no existe o cambió. Vuelve al inicio para seguir."
         action={
           <Button variant="primary" render={<Link to="/" />}>
-            Ir a la biblioteca
+            Ir al inicio
           </Button>
         }
       />

@@ -1,8 +1,5 @@
 import type { SVGProps } from "react";
 
-const framePath =
-  "M6 1h12a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4zM3.9 4.5h2v3h-2zM3.9 10.5h2v3h-2zM3.9 16.5h2v3h-2zM18.1 4.5h2v3h-2zM18.1 10.5h2v3h-2zM18.1 16.5h2v3h-2zM8 4.5h8v6.5H8zM8 14h8v1.8H8zM8 17.7h5.5v1.8H8z";
-
 export function Mark({ size = 24, ...props }: SVGProps<SVGSVGElement> & { size?: number }) {
   return (
     <svg
@@ -13,7 +10,11 @@ export function Mark({ size = 24, ...props }: SVGProps<SVGSVGElement> & { size?:
       aria-hidden="true"
       {...props}
     >
-      <path fill="currentColor" fillRule="evenodd" d={framePath} />
+      <rect x="1.5" y="2.5" width="21" height="11.5" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <rect x="5" y="6" width="8" height="2" rx="1" fill="currentColor" />
+      <rect x="5" y="9.5" width="5" height="1.6" rx="0.8" fill="currentColor" opacity="0.55" />
+      <rect x="2.5" y="17" width="19" height="1.9" rx="0.95" fill="currentColor" />
+      <rect x="2.5" y="20.6" width="12.5" height="1.9" rx="0.95" fill="currentColor" opacity="0.6" />
     </svg>
   );
 }

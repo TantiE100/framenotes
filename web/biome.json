@@ -27,8 +27,16 @@
   },
   "overrides": [
     {
-      "includes": ["src/features/transcript/Transcript.tsx"],
-      "linter": { "rules": { "a11y": { "noStaticElementInteractions": "off", "useKeyWithClickEvents": "off" } } }
+      "includes": ["src/slides/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noStaticElementInteractions": "off",
+            "useKeyWithClickEvents": "off",
+            "useFocusableInteractive": "off"
+          }
+        }
+      }
     }
   ]
 }

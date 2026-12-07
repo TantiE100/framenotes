@@ -3,9 +3,7 @@ import { Input } from "@ui-sdk/react/input";
 import { Textarea } from "@ui-sdk/react/textarea";
 import type { ComponentProps, ReactNode } from "react";
 
-type InputProps = Omit<ComponentProps<typeof Input>, "className" | "onChange" | "onBlur"> & {
-  onBlur?: () => void;
-};
+type InputProps = Omit<ComponentProps<typeof Input>, "className">;
 
 type Props = {
   label: string;

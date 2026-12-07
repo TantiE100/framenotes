@@ -23,53 +23,126 @@ export const limits = {
       "maxLength": 72
     }
   },
-  "UploadInput": {
-    "title": {
-      "maxLength": 120
-    }
-  },
-  "MeetingInput": {
-    "title": {
+  "PresentationInput": {
+    "prompt": {
       "minLength": 1,
-      "maxLength": 120
-    }
-  },
-  "SegmentInput": {
-    "text": {
-      "minLength": 1,
-      "maxLength": 2000
+      "maxLength": 4000
     },
-    "speaker_id": {
+    "template_id": {
       "minimum": 1
+    },
+    "uploads": {
+      "maxItems": 20
     }
   },
-  "SpeakerInput": {
+  "PresentationPatch": {
+    "title": {
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "revision": {
+      "minimum": 0
+    }
+  },
+  "PreferenceInput": {
+    "text": {
+      "minLength": 3,
+      "maxLength": 200
+    }
+  },
+  "RunInput": {
+    "message": {
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "uploads": {
+      "maxItems": 10
+    }
+  },
+  "TemplateImport": {
+    "upload_id": {
+      "minimum": 1
+    },
     "name": {
       "minLength": 1,
-      "maxLength": 60
+      "maxLength": 120
     }
   },
-  "ClipInput": {
-    "title": {
+  "TemplatePatch": {
+    "name": {
       "minLength": 1,
       "maxLength": 120
     }
   },
-  "ChatMessage": {
-    "content": {
+  "TemplateCopyInput": {
+    "name": {
       "minLength": 1,
+      "maxLength": 120
+    }
+  },
+  "TitleElement": {
+    "text": {
+      "minLength": 1,
+      "maxLength": 80
+    }
+  },
+  "TextElement": {
+    "text": {
+      "minLength": 1,
+      "maxLength": 400
+    }
+  },
+  "BulletsElement": {
+    "heading": {
+      "maxLength": 60
+    },
+    "items": {
+      "minItems": 1,
+      "maxItems": 6,
+      "itemMinLength": 1,
+      "itemMaxLength": 120
+    }
+  },
+  "QuoteElement": {
+    "text": {
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "author": {
+      "maxLength": 80
+    }
+  },
+  "SetNotesEdit": {
+    "notes": {
       "maxLength": 2000
     }
   },
-  "AskInput": {
-    "messages": {
+  "SetTableEdit": {
+    "header": {
       "minItems": 1,
-      "maxItems": 40
+      "maxItems": 6,
+      "itemMaxLength": 60
+    },
+    "rows": {
+      "minItems": 1,
+      "maxItems": 12
+    }
+  },
+  "SetChartEdit": {
+    "category": {
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "series": {
+      "maxLength": 64
+    },
+    "unit": {
+      "maxLength": 12
     }
   },
   "SearchQuery": {
     "q": {
-      "minLength": 2,
+      "minLength": 1,
       "maxLength": 100
     }
   }

@@ -46,7 +46,5 @@ export function messageOf(error: unknown): string {
 }
 
 export function isNotFound(error: unknown): boolean {
-  return (
-    error instanceof ApiError && error.is("meeting_not_found", "not_found", "share_link_invalid", "clip_not_found")
-  );
+  return error instanceof ApiError && error.is("presentation_not_found", "not_found", "share_link_invalid");
 }

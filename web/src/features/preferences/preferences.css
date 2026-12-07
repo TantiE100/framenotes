@@ -1,0 +1,60 @@
+.pref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-5);
+}
+
+.pref-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+
+.pref-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-22);
+  font-weight: 500;
+}
+
+.pref-hint,
+.pref-none {
+  color: var(--ink-meta);
+  font-size: var(--text-13);
+}
+
+.pref-list {
+  display: grid;
+  gap: 8px;
+}
+
+.pref {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 12px 70px 12px 14px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.pref-text {
+  font-size: var(--text-15);
+}
+
+.pref-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-meta);
+  font-size: var(--text-12);
+}
+
+.pref-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+}

@@ -30,13 +30,5 @@ export default defineConfig({
     timezoneId: "America/La_Paz",
     trace: "off",
     actionTimeout: 15_000,
-    permissions: ["camera", "microphone"],
-    launchOptions: {
-      args: [
-        "--autoplay-policy=no-user-gesture-required",
-        "--use-fake-ui-for-media-stream",
-        "--use-fake-device-for-media-stream",
-      ],
-    },
   },
 });
