@@ -2,7 +2,7 @@ package anthropic
 
 import (
 	"context"
-	"errors"
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"time"
@@ -14,28 +14,30 @@ import (
 )
 
 const (
-	model               = "claude-opus-5-5"
-	structuredEffort    = sdk.BetaOutputConfigEffortMedium
-	assistantEffort     = sdk.BetaOutputConfigEffortLow
-	structuredMaxTokens = 16000
-	assistantMaxTokens  = 8000
-	structuredTimeout   = 4 * time.Minute
-	assistantTimeout    = 3 * time.Minute
-	maxRetries          = 2
-	imageMediaType      = sdk.BetaBase64ImageSourceMediaTypeImageJPEG
+	model          = "claude-opus-5-5"
+	maxRetries     = 2
+	imageMediaType = sdk.BetaBase64ImageSourceMediaTypeImageJPEG
 )
 
 var (
-	ErrRefused         = errors.New("claude refused the request")
-	ErrTruncated       = errors.New("claude reached the output limit")
-	ErrInvalidResponse = errors.New("claude returned an invalid response")
-	ErrInvalidInput    = errors.New("invalid input for claude")
+	_ ports.SceneDescriber = (*Client)(nil)
+	_ ports.NoteWriter     = (*Client)(nil)
+	_ ports.FollowUpFinder = (*Client)(nil)
+	_ ports.Answerer       = (*Client)(nil)
 )
 
+type limits struct {
+	maxTokens int64
+	timeout   time.Duration
+	effort    sdk.BetaOutputConfigEffort
+	streaming bool
+}
+
 var (
-	_ ports.TaskWriter     = (*Client)(nil)
-	_ ports.ChangeVerifier = (*Client)(nil)
-	_ ports.Assistant      = (*Client)(nil)
+	describeLimits = limits{maxTokens: 8000, timeout: 3 * time.Minute, effort: sdk.BetaOutputConfigEffortMedium}
+	followUpLimits = limits{maxTokens: 8000, timeout: 3 * time.Minute, effort: sdk.BetaOutputConfigEffortMedium}
+	notesLimits    = limits{maxTokens: 32000, timeout: 6 * time.Minute, effort: sdk.BetaOutputConfigEffortMedium, streaming: true}
+	askLimits      = limits{maxTokens: 8000, timeout: 3 * time.Minute, effort: sdk.BetaOutputConfigEffortLow, streaming: true}
 )
 
 type Client struct {
@@ -47,26 +49,38 @@ func NewClient(apiKey string, options ...option.RequestOption) *Client {
 	return &Client{api: sdk.NewClient(all...)}
 }
 
-func (c *Client) structured(ctx context.Context, system string, content []sdk.BetaContentBlockParamUnion, schema map[string]any) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, structuredTimeout)
-	defer cancel()
-
-	params := sdk.BetaMessageNewParams{
-		Model:     model,
-		MaxTokens: structuredMaxTokens,
-		Betas:     []sdk.AnthropicBeta{sdk.AnthropicBetaServerSideFallback2026_07_01},
-		Fallbacks: sdk.BetaFallbacksParamOfDefault(),
-		Thinking:  sdk.BetaThinkingConfigParamUnion{OfAdaptive: &sdk.BetaThinkingConfigAdaptiveParam{}},
-		OutputConfig: sdk.BetaOutputConfigParam{
-			Effort: structuredEffort,
-			Format: sdk.BetaJSONOutputFormatParam{Schema: schema},
-		},
-		System:   []sdk.BetaTextBlockParam{{Text: system}},
-		Messages: []sdk.BetaMessageParam{sdk.NewBetaUserMessage(content...)},
+func (c *Client) params(setting limits, system []sdk.BetaTextBlockParam, messages []sdk.BetaMessageParam) sdk.BetaMessageNewParams {
+	return sdk.BetaMessageNewParams{
+		Model:        model,
+		MaxTokens:    setting.maxTokens,
+		Betas:        []sdk.AnthropicBeta{sdk.AnthropicBetaServerSideFallback2026_07_01},
+		Fallbacks:    sdk.BetaFallbacksParamOfDefault(),
+		Thinking:     sdk.BetaThinkingConfigParamUnion{OfAdaptive: &sdk.BetaThinkingConfigAdaptiveParam{}},
+		OutputConfig: sdk.BetaOutputConfigParam{Effort: setting.effort},
+		System:       system,
+		Messages:     messages,
 	}
-	message, err := c.api.Beta.Messages.New(ctx, params)
-	if err != nil {
-		return "", fmt.Errorf("claude request: %w", err)
+}
+
+func (c *Client) structured(ctx context.Context, setting limits, system string, content []sdk.BetaContentBlockParamUnion, schema map[string]any) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, setting.timeout)
+	defer cancel()
+	params := c.params(setting, []sdk.BetaTextBlockParam{{Text: system}}, []sdk.BetaMessageParam{sdk.NewBetaUserMessage(content...)})
+	params.OutputConfig.Format = sdk.BetaJSONOutputFormatParam{Schema: schema}
+
+	var message *sdk.BetaMessage
+	if setting.streaming {
+		accumulated, err := c.accumulate(ctx, params, nil)
+		if err != nil {
+			return "", err
+		}
+		message = accumulated
+	} else {
+		response, err := c.api.Beta.Messages.New(ctx, params)
+		if err != nil {
+			return "", unavailable(ctx, err)
+		}
+		message = response
 	}
 	if err := checkStop(message.StopReason, message.StopDetails); err != nil {
 		return "", err
@@ -74,19 +88,48 @@ func (c *Client) structured(ctx context.Context, system string, content []sdk.Be
 	return messageText(message)
 }
 
+func (c *Client) accumulate(ctx context.Context, params sdk.BetaMessageNewParams, onText func(string) error) (*sdk.BetaMessage, error) {
+	stream := c.api.Beta.Messages.NewStreaming(ctx, params)
+	defer stream.Close()
+	message := &sdk.BetaMessage{}
+	for stream.Next() {
+		event := stream.Current()
+		if err := message.Accumulate(event); err != nil {
+			return nil, fmt.Errorf("%w: %v", ports.ErrAIInvalid, err)
+		}
+		if onText == nil || event.Type != "content_block_delta" {
+			continue
+		}
+		delta := event.AsContentBlockDelta().Delta
+		if delta.Type == "text_delta" && delta.Text != "" {
+			if err := onText(delta.Text); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := stream.Err(); err != nil {
+		return nil, unavailable(ctx, err)
+	}
+	return message, nil
+}
+
+func unavailable(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+	return fmt.Errorf("%w: %v", ports.ErrAIUnavailable, err)
+}
+
 func checkStop(reason sdk.BetaStopReason, details sdk.BetaRefusalStopDetails) error {
 	switch reason {
 	case sdk.BetaStopReasonEndTurn, sdk.BetaStopReasonStopSequence:
 		return nil
 	case sdk.BetaStopReasonRefusal:
-		if details.Category != "" {
-			return fmt.Errorf("%w: category %s", ErrRefused, details.Category)
-		}
-		return ErrRefused
+		return fmt.Errorf("%w: category %q", ports.ErrAIRefused, details.Category)
 	case sdk.BetaStopReasonMaxTokens:
-		return ErrTruncated
+		return fmt.Errorf("%w: output limit reached", ports.ErrAIInvalid)
 	default:
-		return fmt.Errorf("%w: unexpected stop reason %q", ErrInvalidResponse, reason)
+		return fmt.Errorf("%w: unexpected stop reason %q", ports.ErrAIInvalid, reason)
 	}
 }
 
@@ -98,7 +141,7 @@ func messageText(message *sdk.BetaMessage) (string, error) {
 		}
 	}
 	if strings.TrimSpace(text.String()) == "" {
-		return "", fmt.Errorf("%w: no text content", ErrInvalidResponse)
+		return "", fmt.Errorf("%w: no text content", ports.ErrAIInvalid)
 	}
 	return text.String(), nil
 }
@@ -109,7 +152,7 @@ func textBlock(text string) sdk.BetaContentBlockParamUnion {
 
 func imageBlock(image []byte) sdk.BetaContentBlockParamUnion {
 	return sdk.NewBetaImageBlock(sdk.BetaBase64ImageSourceParam{
-		Data:      encodeBase64(image),
+		Data:      base64.StdEncoding.EncodeToString(image),
 		MediaType: imageMediaType,
 	})
 }

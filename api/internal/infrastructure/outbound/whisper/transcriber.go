@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,9 +21,11 @@ const (
 	autoLanguage    = "auto"
 	outputBase      = "transcript"
 	stderrTailBytes = 600
+	startLeadMs     = 150
+	maxWordMs       = 1500
+	minWordMs       = 100
+	tokenUnitMs     = 10
 )
-
-var nonSpeech = regexp.MustCompile(`\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|[♪♫]`)
 
 type Transcriber struct {
 	modelPath string
@@ -37,15 +38,20 @@ func NewTranscriber(modelPath string) *Transcriber {
 
 type output struct {
 	Transcription []struct {
-		Offsets struct {
-			From int64 `json:"from"`
-			To   int64 `json:"to"`
-		} `json:"offsets"`
-		Text string `json:"text"`
+		Tokens []token `json:"tokens"`
 	} `json:"transcription"`
 }
 
-func (t *Transcriber) Transcribe(ctx context.Context, audioPath string) ([]domain.TranscriptSegment, error) {
+type token struct {
+	Text    string `json:"text"`
+	Offsets struct {
+		From int64 `json:"from"`
+		To   int64 `json:"to"`
+	} `json:"offsets"`
+	DTW int64 `json:"t_dtw"`
+}
+
+func (t *Transcriber) Transcribe(ctx context.Context, audioPath string) ([]domain.Word, error) {
 	if _, err := os.Stat(audioPath); err != nil {
 		return nil, fmt.Errorf("transcribe input: %w", err)
 	}
@@ -61,7 +67,9 @@ func (t *Transcriber) Transcribe(ctx context.Context, audioPath string) ([]domai
 		"-f", audioPath,
 		"-l", autoLanguage,
 		"-t", strconv.Itoa(t.threads),
-		"-oj",
+		"-ojf",
+		"-dtw", "small",
+		"-nfa",
 		"-of", base,
 		"-np",
 	)
@@ -82,7 +90,13 @@ func (t *Transcriber) Transcribe(ctx context.Context, audioPath string) ([]domai
 	return parse(content)
 }
 
-func parse(content []byte) ([]domain.TranscriptSegment, error) {
+type rawWord struct {
+	text    string
+	startMs int64
+	endMs   int64
+}
+
+func parse(content []byte) ([]domain.Word, error) {
 	var parsed output
 	if err := json.Unmarshal(content, &parsed); err != nil {
 		return nil, fmt.Errorf("parse whisper output: %w", err)
@@ -90,23 +104,86 @@ func parse(content []byte) ([]domain.TranscriptSegment, error) {
 	if parsed.Transcription == nil {
 		return nil, errors.New("parse whisper output: missing transcription")
 	}
-	segments := make([]domain.TranscriptSegment, 0, len(parsed.Transcription))
-	for _, item := range parsed.Transcription {
-		text := clean(item.Text)
-		if text == "" {
-			continue
+	var raw []rawWord
+	for _, segment := range parsed.Transcription {
+		for _, item := range segment.Tokens {
+			if isSpecial(item.Text) {
+				continue
+			}
+			if strings.HasPrefix(item.Text, " ") || len(raw) == 0 {
+				raw = append(raw, rawWord{text: strings.TrimSpace(item.Text), startMs: tokenStart(item), endMs: item.Offsets.To})
+				continue
+			}
+			last := &raw[len(raw)-1]
+			last.text += item.Text
+			last.endMs = item.Offsets.To
 		}
-		segments = append(segments, domain.TranscriptSegment{
-			StartMs: item.Offsets.From,
-			EndMs:   item.Offsets.To,
-			Text:    text,
-		})
 	}
-	return segments, nil
+	return buildWords(raw), nil
 }
 
-func clean(text string) string {
-	return strings.Join(strings.Fields(nonSpeech.ReplaceAllString(text, " ")), " ")
+func isSpecial(text string) bool {
+	return strings.HasPrefix(text, "[_") || strings.HasPrefix(text, "<|")
+}
+
+func tokenStart(item token) int64 {
+	if item.DTW < 0 {
+		return item.Offsets.From
+	}
+	return max(0, item.DTW*tokenUnitMs-startLeadMs)
+}
+
+func buildWords(raw []rawWord) []domain.Word {
+	var kept []rawWord
+	var closing string
+	for _, word := range raw {
+		if word.text == "" {
+			continue
+		}
+		if closing != "" {
+			if strings.HasSuffix(word.text, closing) {
+				closing = ""
+			}
+			continue
+		}
+		if skip, closer := nonSpeech(word.text); skip {
+			closing = closer
+			continue
+		}
+		kept = append(kept, word)
+	}
+	words := make([]domain.Word, 0, len(kept))
+	var previousStart int64
+	for index, word := range kept {
+		start := max(word.startMs, previousStart)
+		end := word.endMs
+		if index+1 < len(kept) {
+			end = max(kept[index+1].startMs, start)
+		}
+		end = min(end, start+maxWordMs)
+		if end <= start {
+			end = start + minWordMs
+		}
+		words = append(words, domain.Word{Text: word.text, StartMs: start, EndMs: end})
+		previousStart = start
+	}
+	return words
+}
+
+func nonSpeech(text string) (bool, string) {
+	if strings.Trim(text, "♪♫") == "" {
+		return true, ""
+	}
+	for opening, closer := range map[string]string{"[": "]", "(": ")", "*": "*"} {
+		if !strings.HasPrefix(text, opening) {
+			continue
+		}
+		if len(text) > 1 && strings.HasSuffix(text, closer) {
+			return true, ""
+		}
+		return true, closer
+	}
+	return false, ""
 }
 
 func tail(output []byte) string {

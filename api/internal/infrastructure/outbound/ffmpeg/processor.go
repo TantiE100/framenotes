@@ -23,7 +23,8 @@ const (
 	ffprobeBinary = "ffprobe"
 
 	maxVideoHeight  = 1080
-	maxFrameWidth   = 1280
+	maxFrameRate    = 30
+	posterWidth     = 640
 	h264Codec       = "h264"
 	yuv420pFormat   = "yuv420p"
 	h264Preset      = "veryfast"
@@ -54,8 +55,9 @@ type probeOutput struct {
 }
 
 type probeFormat struct {
-	Name     string `json:"format_name"`
-	Duration string `json:"duration"`
+	Name     string            `json:"format_name"`
+	Duration string            `json:"duration"`
+	Tags     map[string]string `json:"tags"`
 }
 
 type probeStream struct {
@@ -93,11 +95,51 @@ func (p *Processor) Probe(ctx context.Context, path string) (domain.MediaInfo, e
 	if err := json.Unmarshal(output, &parsed); err != nil {
 		return domain.MediaInfo{}, fmt.Errorf("%w: invalid probe output: %v", ErrUnreadable, err)
 	}
-	return buildInfo(parsed), nil
+	info := buildInfo(parsed)
+	if info.DurationMs == 0 && (info.HasVideo || info.HasAudio) {
+		measured, err := lastPacketEnd(ctx, path)
+		if err != nil {
+			return domain.MediaInfo{}, err
+		}
+		info.DurationMs = measured
+	}
+	return info, nil
+}
+
+func lastPacketEnd(ctx context.Context, path string) (int64, error) {
+	output, err := execute(ctx, ffprobeBinary, nil,
+		"-v", "error",
+		"-show_entries", "packet=pts_time,duration_time",
+		"-of", "csv=p=0",
+		path,
+	)
+	if err != nil {
+		if isExit(err) {
+			return 0, fmt.Errorf("%w: %v", ErrUnreadable, err)
+		}
+		return 0, fmt.Errorf("probe packets: %w", err)
+	}
+	var end float64
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Split(strings.TrimSpace(line), ",")
+		if len(fields) < 1 {
+			continue
+		}
+		start, err := strconv.ParseFloat(fields[0], 64)
+		if err != nil {
+			continue
+		}
+		length := 0.0
+		if len(fields) > 1 {
+			length, _ = strconv.ParseFloat(fields[1], 64)
+		}
+		end = max(end, start+length)
+	}
+	return durationMs(strconv.FormatFloat(end, 'f', 6, 64)), nil
 }
 
 func buildInfo(parsed probeOutput) domain.MediaInfo {
-	info := domain.MediaInfo{Container: parsed.Format.Name}
+	info := domain.MediaInfo{Container: parsed.Format.Name, CreationTime: parsed.Format.Tags["creation_time"]}
 	var video *probeStream
 	for index := range parsed.Streams {
 		stream := &parsed.Streams[index]
@@ -165,6 +207,9 @@ func rotationQuarter(stream *probeStream) bool {
 }
 
 func (p *Processor) Normalize(ctx context.Context, source, target string, info domain.MediaInfo) error {
+	if !info.HasVideo {
+		return produce(ctx, target, "mp4", []string{"-i", source, "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", audioBitrate, "-movflags", "+faststart"})
+	}
 	args := []string{"-i", source, "-map", "0:v:0", "-map", "0:a:0?"}
 	constant, err := constantFrameRate(ctx, source)
 	if err != nil {
@@ -207,7 +252,23 @@ func constantFrameRate(ctx context.Context, source string) (bool, error) {
 	stream := parsed.Streams[0]
 	base, baseOK := parseRate(stream.RFrameRate)
 	average, averageOK := parseRate(stream.AvgFrameRate)
-	return baseOK && averageOK && int64(base.Num)*int64(average.Den) == int64(average.Num)*int64(base.Den), nil
+	steady := baseOK && averageOK && int64(base.Num)*int64(average.Den) == int64(average.Num)*int64(base.Den)
+	return steady && !rotated(&stream) && base.Num <= maxFrameRate*base.Den, nil
+}
+
+func rotated(stream *probeStream) bool {
+	if rotationQuarter(stream) {
+		return true
+	}
+	if tag, ok := stream.Tags["rotate"]; ok && tag != "0" {
+		return true
+	}
+	for _, data := range stream.SideData {
+		if value, ok := data["rotation"].(float64); ok && value != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func parseRate(value string) (domain.FrameRate, bool) {
@@ -228,11 +289,11 @@ func canRepackage(info domain.MediaInfo) bool {
 }
 
 func (p *Processor) Poster(ctx context.Context, video, target string, atMs int64) error {
-	return extractFrame(ctx, video, target, atMs, "")
+	return extractFrame(ctx, video, target, atMs, fmt.Sprintf("scale='min(%d,iw)':-2", posterWidth))
 }
 
-func (p *Processor) Frame(ctx context.Context, video string, atMs int64, target string) error {
-	return extractFrame(ctx, video, target, atMs, fmt.Sprintf("scale='min(%d,iw)':-2", maxFrameWidth))
+func (p *Processor) Frame(ctx context.Context, video string, atMs int64, width int, target string) error {
+	return extractFrame(ctx, video, target, atMs, fmt.Sprintf("scale='min(%d,iw)':-2", width))
 }
 
 func extractFrame(ctx context.Context, video, target string, atMs int64, filter string) error {

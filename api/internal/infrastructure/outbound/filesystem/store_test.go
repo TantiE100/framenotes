@@ -4,309 +4,174 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 
-	"framenotes/api/internal/domain/ports"
+	"framenotes/api/internal/domain"
 )
 
-var _ ports.MediaStore = (*Store)(nil)
-
-type failingReader struct {
-	delivered bool
-}
-
-func (r *failingReader) Read(buffer []byte) (int, error) {
-	if r.delivered {
-		return 0, errors.New("connection reset")
-	}
-	r.delivered = true
-	return copy(buffer, "partial"), nil
-}
-
-func newStore(t *testing.T) (*Store, string) {
-	t.Helper()
-	root := t.TempDir()
-	return NewStore(root), root
-}
-
-func TestPaths(t *testing.T) {
-	store, root := newStore(t)
-	cases := map[string]string{
-		store.SourcePath(7):      filepath.Join(root, "versions", "7", "source"),
-		store.VideoPath(7):       filepath.Join(root, "versions", "7", "video.mp4"),
-		store.PosterPath(7):      filepath.Join(root, "versions", "7", "poster.jpg"),
-		store.AudioPath(7):       filepath.Join(root, "versions", "7", "audio.wav"),
-		store.FramePath(7, 4500): filepath.Join(root, "versions", "7", "frames", "4500.jpg"),
-	}
-	for got, want := range cases {
-		if got != want {
-			t.Errorf("got %s, want %s", got, want)
-		}
-	}
-}
-
-func TestSaveSourceWritesContentAndPermissions(t *testing.T) {
-	store, _ := newStore(t)
-	content := bytes.Repeat([]byte("frame"), 1000)
-
-	if err := store.SaveSource(context.Background(), 3, bytes.NewReader(content)); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-
-	got, err := os.ReadFile(store.SourcePath(3))
-	if err != nil || !bytes.Equal(got, content) {
-		t.Fatalf("content mismatch, err=%v", err)
-	}
-	info, err := os.Stat(store.SourcePath(3))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != fileMode {
-		t.Errorf("file mode %v, want %v", info.Mode().Perm(), os.FileMode(fileMode))
-	}
-}
-
-func TestSaveSourceReplacesExistingFile(t *testing.T) {
-	store, _ := newStore(t)
+func TestUploadsBecomeTheMeetingSource(t *testing.T) {
 	ctx := context.Background()
-	if err := store.SaveSource(ctx, 1, strings.NewReader("first")); err != nil {
+	store := NewStore(t.TempDir())
+	upload, err := store.SaveUpload(ctx, strings.NewReader("recording"))
+	if err != nil || !strings.HasSuffix(upload, ".partial") || filepath.Base(filepath.Dir(upload)) != "uploads" {
+		t.Fatalf("%s %v", upload, err)
+	}
+	if _, err := store.SourcePath(ctx, 5); !errors.Is(err, domain.ErrMediaMissing) {
+		t.Fatal("no source yet")
+	}
+	if err := store.AdoptUpload(ctx, upload, 5, "webm"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveSource(ctx, 1, strings.NewReader("second")); err != nil {
-		t.Fatal(err)
+	source, err := store.SourcePath(ctx, 5)
+	if err != nil || filepath.Base(source) != "source.webm" {
+		t.Fatalf("%s %v", source, err)
 	}
-	got, _ := os.ReadFile(store.SourcePath(1))
-	if string(got) != "second" {
-		t.Errorf("got %q", got)
+	if content, _ := store.Read(ctx, source); string(content) != "recording" {
+		t.Fatal("content")
+	}
+	if exists, _ := store.Exists(ctx, upload); exists {
+		t.Fatal("the upload moved")
 	}
 }
 
-func TestSaveSourceFailureLeavesNoPartialFile(t *testing.T) {
-	store, _ := newStore(t)
-
-	err := store.SaveSource(context.Background(), 5, &failingReader{})
+func TestAnInterruptedUploadLeavesNothing(t *testing.T) {
+	store := NewStore(t.TempDir())
+	_, err := store.SaveUpload(context.Background(), iotest.ErrReader(errors.New("connection reset")))
 	if err == nil {
-		t.Fatal("expected an error")
+		t.Fatal("the failure is reported")
 	}
-
-	entries, readErr := os.ReadDir(filepath.Dir(store.SourcePath(5)))
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
+	entries, _ := os.ReadDir(filepath.Join(store.root, "uploads"))
 	if len(entries) != 0 {
-		t.Errorf("expected an empty directory, found %d entries", len(entries))
+		t.Fatalf("the partial file is deleted: %v", entries)
 	}
-}
-
-func TestSaveSourceFailureKeepsPreviousFile(t *testing.T) {
-	store, _ := newStore(t)
-	ctx := context.Background()
-	if err := store.SaveSource(ctx, 5, strings.NewReader("original")); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := store.SaveSource(ctx, 5, &failingReader{}); err == nil {
-		t.Fatal("expected an error")
-	}
-
-	got, _ := os.ReadFile(store.SourcePath(5))
-	if string(got) != "original" {
-		t.Errorf("got %q", got)
-	}
-}
-
-func TestSaveSourceStopsOnCanceledContext(t *testing.T) {
-	store, _ := newStore(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-
-	err := store.SaveSource(ctx, 2, strings.NewReader("data"))
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("got %v, want context.Canceled", err)
+	if _, err := store.SaveUpload(ctx, bytes.NewReader([]byte("x"))); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a cancelled upload stops: %v", err)
 	}
-	if ok, _ := store.Exists(context.Background(), store.SourcePath(2)); ok {
-		t.Error("source must not exist")
+	if entries, _ := os.ReadDir(filepath.Join(store.root, "uploads")); len(entries) != 0 {
+		t.Fatal("a cancelled upload leaves nothing")
 	}
 }
 
-func TestSaveSourceFailsWhenRootIsAFile(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(root, []byte("x"), fileMode); err != nil {
-		t.Fatal(err)
-	}
-	store := NewStore(root)
-
-	if err := store.SaveSource(context.Background(), 1, strings.NewReader("data")); err == nil {
-		t.Fatal("expected an error")
-	}
-}
-
-func TestReadAndExists(t *testing.T) {
-	store, _ := newStore(t)
+func TestDiscardAndCleanUploads(t *testing.T) {
 	ctx := context.Background()
-	path := store.PosterPath(9)
-
-	ok, err := store.Exists(ctx, path)
-	if err != nil || ok {
-		t.Fatalf("missing file: ok=%v err=%v", ok, err)
-	}
-	if _, err := store.Read(ctx, path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("read missing: %v", err)
-	}
-
-	if err := os.MkdirAll(filepath.Dir(path), directoryMode); err != nil {
+	store := NewStore(t.TempDir())
+	first, _ := store.SaveUpload(ctx, strings.NewReader("a"))
+	second, _ := store.SaveUpload(ctx, strings.NewReader("b"))
+	if err := store.DiscardUpload(ctx, first); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("jpeg"), fileMode); err != nil {
+	if err := store.DiscardUpload(ctx, first); err != nil {
+		t.Fatal("discarding twice is fine")
+	}
+	if exists, _ := store.Exists(ctx, second); !exists {
+		t.Fatal("the other upload stays")
+	}
+	if err := store.CleanUploads(ctx); err != nil {
 		t.Fatal(err)
 	}
-
-	ok, err = store.Exists(ctx, path)
-	if err != nil || !ok {
-		t.Fatalf("existing file: ok=%v err=%v", ok, err)
+	if exists, _ := store.Exists(ctx, second); exists {
+		t.Fatal("cleaned")
 	}
-	got, err := store.Read(ctx, path)
-	if err != nil || string(got) != "jpeg" {
-		t.Fatalf("read: %q %v", got, err)
+	if err := store.CleanUploads(ctx); err != nil {
+		t.Fatal("cleaning nothing is fine")
 	}
 }
 
-func TestExistsIsFalseForDirectories(t *testing.T) {
-	store, _ := newStore(t)
-	if err := os.MkdirAll(filepath.Dir(store.FramePath(1, 0)), directoryMode); err != nil {
-		t.Fatal(err)
+func TestPathsLiveInTheMeetingDirectory(t *testing.T) {
+	store := NewStore("/srv/media")
+	want := map[string]string{
+		store.MediaPath(3):             "/srv/media/meetings/3/media.mp4",
+		store.PosterPath(3):            "/srv/media/meetings/3/poster.jpg",
+		store.AudioPath(3):             "/srv/media/meetings/3/audio.wav",
+		store.ScenePath(3, 9):          "/srv/media/meetings/3/scenes/9.jpg",
+		store.SceneThumbnailPath(3, 9): "/srv/media/meetings/3/scenes/9-thumb.jpg",
+		store.ClipPath(3, 4):           "/srv/media/meetings/3/clips/4.mp4",
 	}
-
-	ok, err := store.Exists(context.Background(), filepath.Dir(store.FramePath(1, 0)))
-	if err != nil || ok {
-		t.Fatalf("ok=%v err=%v", ok, err)
-	}
-}
-
-func TestRemoveIsIdempotent(t *testing.T) {
-	store, _ := newStore(t)
-	ctx := context.Background()
-	if err := store.SaveSource(ctx, 4, strings.NewReader("x")); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := store.Remove(ctx, store.SourcePath(4)); err != nil {
-		t.Fatalf("first remove: %v", err)
-	}
-	if err := store.Remove(ctx, store.SourcePath(4)); err != nil {
-		t.Fatalf("second remove: %v", err)
-	}
-	if ok, _ := store.Exists(ctx, store.SourcePath(4)); ok {
-		t.Error("file still exists")
-	}
-}
-
-func TestRemoveReportsFailures(t *testing.T) {
-	store, _ := newStore(t)
-	directory := filepath.Dir(store.FramePath(1, 0))
-	if err := os.MkdirAll(directory, directoryMode); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(directory, "0.jpg"), []byte("x"), fileMode); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := store.Remove(context.Background(), directory); err == nil {
-		t.Fatal("expected an error removing a non-empty directory")
-	}
-}
-
-func TestDeleteVersionRemovesEverything(t *testing.T) {
-	store, root := newStore(t)
-	ctx := context.Background()
-	if err := store.SaveSource(ctx, 6, strings.NewReader("x")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(store.FramePath(6, 100)), directoryMode); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(store.FramePath(6, 100), []byte("jpeg"), fileMode); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.SaveSource(ctx, 7, strings.NewReader("keep")); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := store.DeleteVersion(ctx, 6); err != nil {
-		t.Fatalf("delete: %v", err)
-	}
-	if err := store.DeleteVersion(ctx, 6); err != nil {
-		t.Fatalf("delete twice: %v", err)
-	}
-
-	if _, err := os.Stat(filepath.Join(root, "versions", "6")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("version directory still exists: %v", err)
-	}
-	if ok, _ := store.Exists(ctx, store.SourcePath(7)); !ok {
-		t.Error("another version was deleted")
-	}
-}
-
-func TestOperationsRejectPathsOutsideRoot(t *testing.T) {
-	store, root := newStore(t)
-	ctx := context.Background()
-	outside := filepath.Join(filepath.Dir(root), "outside.txt")
-	traversal := filepath.Join(root, "versions", "..", "..", "outside.txt")
-
-	for _, path := range []string{outside, traversal} {
-		if _, err := store.Read(ctx, path); !errors.Is(err, ErrOutsideRoot) {
-			t.Errorf("read %s: %v", path, err)
-		}
-		if _, err := store.Exists(ctx, path); !errors.Is(err, ErrOutsideRoot) {
-			t.Errorf("exists %s: %v", path, err)
-		}
-		if err := store.Remove(ctx, path); !errors.Is(err, ErrOutsideRoot) {
-			t.Errorf("remove %s: %v", path, err)
+	for got, expected := range want {
+		if got != expected {
+			t.Errorf("expected %s, got %s", expected, got)
 		}
 	}
 }
 
-func TestOperationsHonorCanceledContext(t *testing.T) {
-	store, _ := newStore(t)
+func TestDeleting(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(t.TempDir())
+	for _, path := range []string{store.MediaPath(1), store.ScenePath(1, 2), store.ClipPath(1, 3), store.ClipPath(1, 4)} {
+		os.MkdirAll(filepath.Dir(path), 0o750)
+		os.WriteFile(path, []byte("x"), 0o640)
+	}
+	if err := store.DeleteClip(ctx, 1, 3); err != nil {
+		t.Fatal(err)
+	}
+	if exists, _ := store.Exists(ctx, store.ClipPath(1, 4)); !exists {
+		t.Fatal("only that clip goes")
+	}
+	if err := store.RemoveScenes(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if exists, _ := store.Exists(ctx, store.ScenePath(1, 2)); exists {
+		t.Fatal("scenes gone")
+	}
+	if exists, _ := store.Exists(ctx, store.MediaPath(1)); !exists {
+		t.Fatal("media stays")
+	}
+	if err := store.DeleteMeeting(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if exists, _ := store.Exists(ctx, store.MediaPath(1)); exists {
+		t.Fatal("meeting gone")
+	}
+	if err := store.DeleteMeeting(ctx, 1); err != nil {
+		t.Fatal("deleting twice is fine")
+	}
+}
+
+func TestPathsOutsideTheRootAreRefused(t *testing.T) {
+	ctx := context.Background()
+	store := NewStore(t.TempDir())
+	outside := filepath.Join(t.TempDir(), "x")
+	os.WriteFile(outside, []byte("x"), 0o640)
+	if _, err := store.Read(ctx, outside); !errors.Is(err, ErrOutsideRoot) {
+		t.Fatal("read")
+	}
+	if _, err := store.Exists(ctx, outside); !errors.Is(err, ErrOutsideRoot) {
+		t.Fatal("exists")
+	}
+	if err := store.Remove(ctx, outside); !errors.Is(err, ErrOutsideRoot) {
+		t.Fatal("remove")
+	}
+	if err := store.AdoptUpload(ctx, outside, 1, "mp4"); !errors.Is(err, ErrOutsideRoot) {
+		t.Fatal("adopt")
+	}
+	if _, err := store.Read(ctx, filepath.Join(store.root, "missing")); err == nil {
+		t.Fatal("a missing file fails")
+	}
+	if exists, err := store.Exists(ctx, store.root); err != nil || exists {
+		t.Fatal("a directory is not a file")
+	}
+}
+
+func TestACancelledContextStopsEverything(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	path := store.VideoPath(1)
-
-	if _, err := store.Read(ctx, path); !errors.Is(err, context.Canceled) {
-		t.Errorf("read: %v", err)
+	store := NewStore(t.TempDir())
+	if _, err := store.SourcePath(ctx, 1); !errors.Is(err, context.Canceled) {
+		t.Fatal("source")
 	}
-	if _, err := store.Exists(ctx, path); !errors.Is(err, context.Canceled) {
-		t.Errorf("exists: %v", err)
+	if err := store.CleanUploads(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal("clean")
 	}
-	if err := store.Remove(ctx, path); !errors.Is(err, context.Canceled) {
-		t.Errorf("remove: %v", err)
+	if err := store.DeleteMeeting(ctx, 1); !errors.Is(err, context.Canceled) {
+		t.Fatal("delete")
 	}
-	if err := store.DeleteVersion(ctx, 1); !errors.Is(err, context.Canceled) {
-		t.Errorf("delete: %v", err)
+	if _, err := store.Read(ctx, store.MediaPath(1)); !errors.Is(err, context.Canceled) {
+		t.Fatal("read")
 	}
-}
-
-func TestSaveSourceCopiesLargeStreams(t *testing.T) {
-	store, _ := newStore(t)
-	size := int64(8 << 20)
-
-	if err := store.SaveSource(context.Background(), 8, io.LimitReader(zeroReader{}, size)); err != nil {
-		t.Fatal(err)
-	}
-
-	info, err := os.Stat(store.SourcePath(8))
-	if err != nil || info.Size() != size {
-		t.Fatalf("size=%d err=%v", info.Size(), err)
-	}
-}
-
-type zeroReader struct{}
-
-func (zeroReader) Read(buffer []byte) (int, error) {
-	clear(buffer)
-	return len(buffer), nil
 }

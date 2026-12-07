@@ -2,6 +2,8 @@ package filesystem
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -9,19 +11,23 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"framenotes/api/internal/domain"
 )
 
 const (
-	versionsDir   = "versions"
-	framesDir     = "frames"
+	uploadsDir    = "uploads"
+	meetingsDir   = "meetings"
+	scenesDir     = "scenes"
+	clipsDir      = "clips"
 	sourceName    = "source"
-	videoName     = "video.mp4"
+	mediaName     = "media.mp4"
 	posterName    = "poster.jpg"
 	audioName     = "audio.wav"
-	frameExt      = ".jpg"
-	tempPattern   = ".partial-*"
+	partialSuffix = ".partial"
 	directoryMode = 0o750
 	fileMode      = 0o640
+	tokenBytes    = 12
 )
 
 var ErrOutsideRoot = errors.New("path is outside the media root")
@@ -34,63 +40,105 @@ func NewStore(root string) *Store {
 	return &Store{root: filepath.Clean(root)}
 }
 
-func (s *Store) versionDir(versionID int64) string {
-	return filepath.Join(s.root, versionsDir, strconv.FormatInt(versionID, 10))
+func (s *Store) meetingDir(meetingID int64) string {
+	return filepath.Join(s.root, meetingsDir, strconv.FormatInt(meetingID, 10))
 }
 
-func (s *Store) SourcePath(versionID int64) string {
-	return filepath.Join(s.versionDir(versionID), sourceName)
+func (s *Store) MediaPath(meetingID int64) string {
+	return filepath.Join(s.meetingDir(meetingID), mediaName)
 }
 
-func (s *Store) VideoPath(versionID int64) string {
-	return filepath.Join(s.versionDir(versionID), videoName)
+func (s *Store) PosterPath(meetingID int64) string {
+	return filepath.Join(s.meetingDir(meetingID), posterName)
 }
 
-func (s *Store) PosterPath(versionID int64) string {
-	return filepath.Join(s.versionDir(versionID), posterName)
+func (s *Store) AudioPath(meetingID int64) string {
+	return filepath.Join(s.meetingDir(meetingID), audioName)
 }
 
-func (s *Store) AudioPath(versionID int64) string {
-	return filepath.Join(s.versionDir(versionID), audioName)
+func (s *Store) ScenePath(meetingID, sceneID int64) string {
+	return filepath.Join(s.meetingDir(meetingID), scenesDir, strconv.FormatInt(sceneID, 10)+".jpg")
 }
 
-func (s *Store) FramePath(versionID int64, atMs int64) string {
-	return filepath.Join(s.versionDir(versionID), framesDir, strconv.FormatInt(atMs, 10)+frameExt)
+func (s *Store) SceneThumbnailPath(meetingID, sceneID int64) string {
+	return filepath.Join(s.meetingDir(meetingID), scenesDir, strconv.FormatInt(sceneID, 10)+"-thumb.jpg")
 }
 
-func (s *Store) SaveSource(ctx context.Context, versionID int64, source io.Reader) error {
-	target := s.SourcePath(versionID)
-	if err := os.MkdirAll(filepath.Dir(target), directoryMode); err != nil {
-		return fmt.Errorf("create version directory: %w", err)
+func (s *Store) ClipPath(meetingID, clipID int64) string {
+	return filepath.Join(s.meetingDir(meetingID), clipsDir, strconv.FormatInt(clipID, 10)+".mp4")
+}
+
+func (s *Store) SaveUpload(ctx context.Context, source io.Reader) (string, error) {
+	directory := filepath.Join(s.root, uploadsDir)
+	if err := os.MkdirAll(directory, directoryMode); err != nil {
+		return "", fmt.Errorf("create uploads directory: %w", err)
 	}
-	temp, err := os.CreateTemp(filepath.Dir(target), tempPattern)
+	token := make([]byte, tokenBytes)
+	if _, err := rand.Read(token); err != nil {
+		return "", fmt.Errorf("generate upload name: %w", err)
+	}
+	target := filepath.Join(directory, hex.EncodeToString(token)+partialSuffix)
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
 	if err != nil {
-		return fmt.Errorf("create temporary source: %w", err)
+		return "", fmt.Errorf("create upload: %w", err)
 	}
-	committed := false
-	defer func() {
-		if !committed {
-			_ = temp.Close()
-			_ = os.Remove(temp.Name())
-		}
-	}()
-	if _, err := io.Copy(temp, contextReader{ctx: ctx, reader: source}); err != nil {
-		return fmt.Errorf("write source: %w", err)
+	if _, err := io.Copy(file, contextReader{ctx: ctx, reader: source}); err != nil {
+		_ = file.Close()
+		_ = os.Remove(target)
+		return "", fmt.Errorf("write upload: %w", err)
 	}
-	if err := temp.Chmod(fileMode); err != nil {
-		return fmt.Errorf("set source permissions: %w", err)
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		_ = os.Remove(target)
+		return "", fmt.Errorf("sync upload: %w", err)
 	}
-	if err := temp.Sync(); err != nil {
-		return fmt.Errorf("sync source: %w", err)
+	if err := file.Close(); err != nil {
+		_ = os.Remove(target)
+		return "", fmt.Errorf("close upload: %w", err)
 	}
-	if err := temp.Close(); err != nil {
-		return fmt.Errorf("close source: %w", err)
+	return target, nil
+}
+
+func (s *Store) AdoptUpload(ctx context.Context, uploadPath string, meetingID int64, extension string) error {
+	if err := s.check(ctx, uploadPath); err != nil {
+		return err
 	}
-	if err := os.Rename(temp.Name(), target); err != nil {
-		return fmt.Errorf("commit source: %w", err)
+	target := filepath.Join(s.meetingDir(meetingID), sourceName+"."+extension)
+	if err := os.MkdirAll(filepath.Dir(target), directoryMode); err != nil {
+		return fmt.Errorf("create meeting directory: %w", err)
 	}
-	committed = true
+	if err := os.Rename(uploadPath, target); err != nil {
+		return fmt.Errorf("adopt upload: %w", err)
+	}
 	return nil
+}
+
+func (s *Store) DiscardUpload(ctx context.Context, uploadPath string) error {
+	return s.Remove(ctx, uploadPath)
+}
+
+func (s *Store) CleanUploads(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(filepath.Join(s.root, uploadsDir)); err != nil {
+		return fmt.Errorf("clean uploads: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) SourcePath(ctx context.Context, meetingID int64) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	matches, err := filepath.Glob(filepath.Join(s.meetingDir(meetingID), sourceName+".*"))
+	if err != nil {
+		return "", fmt.Errorf("find source: %w", err)
+	}
+	if len(matches) == 0 {
+		return "", domain.ErrMediaMissing
+	}
+	return matches[0], nil
 }
 
 func (s *Store) Read(ctx context.Context, path string) ([]byte, error) {
@@ -128,12 +176,24 @@ func (s *Store) Remove(ctx context.Context, path string) error {
 	return nil
 }
 
-func (s *Store) DeleteVersion(ctx context.Context, versionID int64) error {
+func (s *Store) RemoveScenes(ctx context.Context, meetingID int64) error {
+	return s.removeAll(ctx, filepath.Join(s.meetingDir(meetingID), scenesDir))
+}
+
+func (s *Store) DeleteMeeting(ctx context.Context, meetingID int64) error {
+	return s.removeAll(ctx, s.meetingDir(meetingID))
+}
+
+func (s *Store) DeleteClip(ctx context.Context, meetingID, clipID int64) error {
+	return s.Remove(ctx, s.ClipPath(meetingID, clipID))
+}
+
+func (s *Store) removeAll(ctx context.Context, path string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(s.versionDir(versionID)); err != nil {
-		return fmt.Errorf("delete version directory: %w", err)
+	if err := os.RemoveAll(path); err != nil {
+		return fmt.Errorf("remove directory: %w", err)
 	}
 	return nil
 }

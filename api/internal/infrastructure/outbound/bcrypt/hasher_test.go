@@ -7,18 +7,23 @@ import (
 )
 
 func TestHashAndMatch(t *testing.T) {
+	ctx := context.Background()
 	hasher := NewHasher(MinCost)
-	hash, err := hasher.Hash(context.Background(), "admin-secret-1")
-	if err != nil || hash == "admin-secret-1" || !strings.HasPrefix(hash, "$2") {
-		t.Fatalf("the password must be stored as a bcrypt hash: %q %v", hash, err)
+	hash, err := hasher.Hash(ctx, "una contraseña")
+	if err != nil || hash == "una contraseña" {
+		t.Fatalf("%q %v", hash, err)
 	}
-	if !hasher.Matches(context.Background(), hash, "admin-secret-1") || hasher.Matches(context.Background(), hash, "admin-secret-2") || hasher.Matches(context.Background(), "not a hash", "admin-secret-1") {
-		t.Fatal("only the original password matches")
+	if !hasher.Matches(ctx, hash, "una contraseña") || hasher.Matches(ctx, hash, "otra") || hasher.Matches(ctx, "no es un hash", "una contraseña") {
+		t.Fatal("matching")
 	}
-	if other, _ := hasher.Hash(context.Background(), "admin-secret-1"); other == hash {
-		t.Fatal("each hash carries its own salt")
+	other, _ := hasher.Hash(ctx, "una contraseña")
+	if other == hash {
+		t.Fatal("hashes are salted")
 	}
-	if _, err := hasher.Hash(context.Background(), strings.Repeat("a", 73)); err == nil {
-		t.Fatal("bcrypt rejects passwords longer than 72 bytes")
+}
+
+func TestHashRejectsWhatBcryptCannotTake(t *testing.T) {
+	if _, err := NewHasher(MinCost).Hash(context.Background(), strings.Repeat("a", 73)); err == nil {
+		t.Fatal("more than 72 bytes fails")
 	}
 }
