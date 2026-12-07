@@ -2,122 +2,132 @@ package app
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
+	"time"
 
-	"framenotes/api/internal/application/assistant"
-	"framenotes/api/internal/application/comment"
-	"framenotes/api/internal/application/editor"
-	"framenotes/api/internal/application/project"
+	"framenotes/api/internal/application/account"
+	"framenotes/api/internal/application/ask"
+	"framenotes/api/internal/application/clip"
+	"framenotes/api/internal/application/meeting"
+	"framenotes/api/internal/application/notes"
+	"framenotes/api/internal/application/processing"
+	"framenotes/api/internal/application/search"
+	"framenotes/api/internal/application/shared"
 	"framenotes/api/internal/application/task"
-	"framenotes/api/internal/application/verification"
-	"framenotes/api/internal/application/version"
+	"framenotes/api/internal/application/transcript"
 	"framenotes/api/internal/domain"
 	"framenotes/api/internal/domain/ports"
 	"framenotes/api/internal/infrastructure/inbound/rest"
-	"framenotes/api/internal/infrastructure/outbound/bcrypt"
 	"framenotes/api/internal/infrastructure/outbound/postgres"
 	"framenotes/api/internal/platform/database"
-	"framenotes/api/internal/platform/httpx"
 	"framenotes/api/internal/platform/jobs"
 	"framenotes/api/internal/platform/session"
 )
 
 type Dependencies struct {
 	DB          *database.DB
-	Media       ports.MediaStore
+	Store       ports.MediaStore
 	Processor   ports.MediaProcessor
+	Diarizer    ports.Diarizer
 	Transcriber ports.Transcriber
-	Writer      ports.TaskWriter
-	Verifier    ports.ChangeVerifier
-	Assistant   ports.Assistant
-	BcryptCost  int
+	Describer   ports.SceneDescriber
+	Writer      ports.NoteWriter
+	Finder      ports.FollowUpFinder
+	Answerer    ports.Answerer
+	Hasher      ports.PasswordHasher
 	Random      io.Reader
+	Now         func() time.Time
 }
 
 type App struct {
-	router   *httpx.Router
-	queue    *jobs.Queue
-	versions *version.UseCase
-	tasks    *task.UseCase
-	checks   *verification.UseCase
+	queue      *jobs.Queue
+	processing *processing.Service
+	handler    http.Handler
 }
 
 func New(dependencies Dependencies) (*App, error) {
 	db := dependencies.DB
-	editorRepository := postgres.NewEditorRepository(db)
-	sessionRepository := postgres.NewSessionRepository(db)
-	projectRepository := postgres.NewProjectRepository(db)
-	versionRepository := postgres.NewVersionRepository(db)
-	commentRepository := postgres.NewCommentRepository(db)
-	taskRepository := postgres.NewTaskRepository(db)
-	verificationRepository := postgres.NewVerificationRepository(db)
-	transcriptRepository := postgres.NewTranscriptRepository(db)
+	accounts := postgres.NewAccountRepository(db)
+	meetings := postgres.NewMeetingRepository(db)
+	speakers := postgres.NewSpeakerRepository(db)
+	segments := postgres.NewSegmentRepository(db)
+	scenes := postgres.NewSceneRepository(db)
+	notesRepository := postgres.NewNotesRepository(db)
+	tasks := postgres.NewTaskRepository(db)
+	followUps := postgres.NewFollowUpRepository(db)
+	clips := postgres.NewClipRepository(db)
+	searchRepository := postgres.NewSearchRepository(db)
 	queue := jobs.New()
 
-	editors, err := editor.NewUseCase(editorRepository, bcrypt.NewHasher(dependencies.BcryptCost), dependencies.Random)
-	if err != nil {
-		return nil, err
+	processor := processing.NewService(processing.Dependencies{
+		Meetings: meetings, Speakers: speakers, Segments: segments, Scenes: scenes, Notes: notesRepository, Tasks: tasks, FollowUps: followUps, Clips: clips,
+		Store: dependencies.Store, Processor: dependencies.Processor, Diarizer: dependencies.Diarizer, Transcriber: dependencies.Transcriber,
+		Describer: dependencies.Describer, Writer: dependencies.Writer, Finder: dependencies.Finder, Queue: queue, Tx: db, Now: dependencies.Now,
+	})
+	bind(queue, processor)
+
+	lookup := func(ctx context.Context, id int64) (session.Identity, bool, error) {
+		if _, err := accounts.Find(ctx, id); err != nil {
+			if errors.Is(err, domain.ErrAccountNotFound) {
+				return session.Identity{}, false, nil
+			}
+			return session.Identity{}, false, err
+		}
+		return session.Identity{AccountID: id}, true, nil
 	}
-	projects := project.NewUseCase(projectRepository, versionRepository, dependencies.Random)
-	versions := version.NewUseCase(version.Dependencies{
-		Transactor: db, Projects: projectRepository, Versions: versionRepository, Comments: commentRepository,
-		Tasks: taskRepository, Verifications: verificationRepository, Transcripts: transcriptRepository,
-		Media: dependencies.Media, Processor: dependencies.Processor, Transcriber: dependencies.Transcriber, Queue: queue,
-	})
-	comments := comment.NewUseCase(comment.Dependencies{
-		Transactor: db, Projects: projectRepository, Versions: versionRepository, Comments: commentRepository,
-	})
-	tasks := task.NewUseCase(task.Dependencies{
-		Transactor: db, Projects: projectRepository, Versions: versionRepository, Comments: commentRepository,
-		Tasks: taskRepository, Verifications: verificationRepository, Media: dependencies.Media,
-		Processor: dependencies.Processor, Writer: dependencies.Writer, Queue: queue,
-	})
-	checks := verification.NewUseCase(verification.Dependencies{
-		Transactor: db, Versions: versionRepository, Comments: commentRepository, Tasks: taskRepository,
-		Verifications: verificationRepository, Transcripts: transcriptRepository, Media: dependencies.Media,
-		Processor: dependencies.Processor, Verifier: dependencies.Verifier, Queue: queue,
-	})
-	assistants := assistant.NewUseCase(assistant.Dependencies{
-		Projects: projectRepository, Versions: versionRepository, Comments: commentRepository, Tasks: taskRepository,
-		Verifications: verificationRepository, Transcripts: transcriptRepository, Assistant: dependencies.Assistant,
-	})
 
-	queue.Handle(domain.JobKindProcessVersion, jobs.LaneMedia, versions.Process)
-	queue.Handle(domain.JobKindGenerateTasks, jobs.LaneAI, tasks.Generate)
-	queue.Handle(domain.JobKindVerifyTask, jobs.LaneAI, checks.Verify)
-
-	sessions := session.NewManager(sessionRepository, rest.NewSessionLookup(editors))
-	limiters := rest.NewLimiters()
-	router := httpx.NewRouter()
-	router.TranslateErrors(rest.TranslateFailures)
-	rest.RegisterRoutes(router, rest.NewAccess(sessions, limiters, projects), rest.Handlers{
-		Health:    rest.NewHealthHandler(),
-		Ready:     rest.NewReadyHandler(db),
-		Auth:      rest.NewAuthHandler(editors, sessions, limiters.Logins),
-		Project:   rest.NewProjectHandler(projects),
-		Version:   rest.NewVersionHandler(versions),
-		Comment:   rest.NewCommentHandler(comments),
-		Task:      rest.NewTaskHandler(tasks, checks),
-		Assistant: rest.NewAssistantHandler(assistants),
+	handler := rest.NewRouter(rest.Dependencies{
+		Accounts: account.NewService(accounts, dependencies.Hasher),
+		Meetings: meeting.NewService(meeting.Dependencies{
+			Meetings: meetings, Speakers: speakers, Scenes: scenes, Store: dependencies.Store, Processor: dependencies.Processor,
+			Queue: queue, Tx: db, Now: dependencies.Now, Random: dependencies.Random,
+		}),
+		Transcript: transcript.NewService(transcript.Dependencies{Meetings: meetings, Speakers: speakers, Segments: segments, Tx: db, Now: dependencies.Now}),
+		Notes: notes.NewService(notes.Dependencies{
+			Meetings: meetings, Speakers: speakers, Notes: notesRepository, Tasks: tasks, FollowUps: followUps, Queue: queue, Tx: db,
+		}),
+		Tasks:  task.NewService(task.Dependencies{Meetings: meetings, Speakers: speakers, Tasks: tasks, FollowUps: followUps, Tx: db, Now: dependencies.Now}),
+		Search: search.NewService(searchRepository, meetings, speakers),
+		Ask: ask.NewService(ask.Dependencies{
+			Meetings: meetings, Speakers: speakers, Segments: segments, Scenes: scenes, Notes: notesRepository, Tasks: tasks, Search: searchRepository, Answerer: dependencies.Answerer,
+		}),
+		Clips: clip.NewService(clip.Dependencies{
+			Meetings: meetings, Segments: segments, Clips: clips, Store: dependencies.Store, Queue: queue, Tx: db, Random: dependencies.Random,
+		}),
+		Shared:   shared.NewService(meetings, clips),
+		Sessions: session.NewManager(postgres.NewSessionRepository(db), lookup),
+		Database: db,
 	})
-	return &App{router: router, queue: queue, versions: versions, tasks: tasks, checks: checks}, nil
+	return &App{queue: queue, processing: processor, handler: handler}, nil
+}
+
+func bind(queue *jobs.Queue, processor *processing.Service) {
+	lanes := map[domain.Step]jobs.Lane{
+		domain.StepPrepare:        jobs.LaneMedia,
+		domain.StepDiarize:        jobs.LaneMedia,
+		domain.StepTranscribe:     jobs.LaneMedia,
+		domain.StepDetectScenes:   jobs.LaneMedia,
+		domain.StepDescribeScenes: jobs.LaneAI,
+		domain.StepWriteNotes:     jobs.LaneAI,
+		domain.StepFollowUp:       jobs.LaneAI,
+	}
+	for step, lane := range lanes {
+		queue.Handle(domain.JobKind(step), lane, processor.Handler(step))
+	}
+	queue.Handle(domain.JobKindRenderClip, jobs.LaneClips, processor.RenderClip)
+}
+
+func (a *App) Handler() http.Handler {
+	return a.handler
 }
 
 func (a *App) Start(ctx context.Context) error {
 	a.queue.Start(ctx)
-	for _, recover := range []func(context.Context) error{a.versions.Recover, a.tasks.Recover, a.checks.Recover} {
-		if err := recover(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.processing.Resume(ctx)
 }
 
 func (a *App) Stop() {
 	a.queue.Stop()
-}
-
-func (a *App) Handler() http.Handler {
-	return a.router.Handler()
 }

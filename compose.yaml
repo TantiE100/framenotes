@@ -30,6 +30,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
       MEDIA_DIR: /srv/media
       WHISPER_MODEL: /models/ggml-small-q5_1.bin
+      DIARIZATION_SEGMENTATION_MODEL: /models/segmentation.onnx
+      DIARIZATION_EMBEDDING_MODEL: /models/embedding.onnx
     volumes:
       - media:/srv/media
     tmpfs:

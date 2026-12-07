@@ -5,333 +5,234 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"framenotes/api/internal/app"
 	"framenotes/api/internal/domain"
-	"framenotes/api/internal/infrastructure/outbound/bcrypt"
-	"framenotes/api/internal/infrastructure/outbound/filesystem"
-	"framenotes/api/internal/platform/database/databasetest"
 	"framenotes/api/internal/testsupport"
 )
 
-const (
-	notAVideo  = "this is not a video"
-	waitFor    = 15 * time.Second
-	tickEvery  = 20 * time.Millisecond
-	videoBytes = "0123456789abcdefghijklmnopqrstuvwxyz"
-)
-
-var errUnreadable = errors.New("the file is not a video")
-
-type files struct{}
-
-func (files) Probe(_ context.Context, path string) (domain.MediaInfo, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return domain.MediaInfo{}, err
-	}
-	if string(content) == notAVideo {
-		return domain.MediaInfo{}, errUnreadable
-	}
-	return testsupport.ValidInfo(), nil
+type flow struct {
+	t      *testing.T
+	env    *testsupport.Env
+	app    *app.App
+	server *httptest.Server
+	client *http.Client
 }
 
-func put(path, content string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return err
-	}
-	return os.WriteFile(path, []byte(content), 0o640)
-}
-
-func (files) Normalize(_ context.Context, source, target string, _ domain.MediaInfo) error {
-	content, err := os.ReadFile(source)
-	if err != nil {
-		return err
-	}
-	return put(target, string(content))
-}
-
-func (files) Poster(_ context.Context, _, target string, atMs int64) error {
-	return put(target, fmt.Sprintf("poster@%d", atMs))
-}
-
-func (files) Waveform(_ context.Context, _ string, _ int) ([]float64, error) {
-	return domain.FlatWaveform(), nil
-}
-
-func (files) ExtractAudio(_ context.Context, _, target string) error {
-	return put(target, "audio")
-}
-
-func (files) Frame(_ context.Context, video string, atMs int64, target string) error {
-	return put(target, fmt.Sprintf("frame@%d of %s", atMs, filepath.Base(filepath.Dir(video))))
-}
-
-type speech struct{}
-
-func (speech) Transcribe(context.Context, string) ([]domain.TranscriptSegment, error) {
-	return []domain.TranscriptSegment{{StartMs: 0, EndMs: 2000, Text: "Bienvenidos a nuestro spot."}}, nil
-}
-
-type world struct {
-	t         *testing.T
-	url       string
-	password  string
-	writer    *testsupport.Writer
-	verifier  *testsupport.Verifier
-	assistant *testsupport.Assistant
-}
-
-type client struct {
-	w    *world
-	http *http.Client
-}
-
-type answer struct {
-	status int
-	header http.Header
-	raw    []byte
-	body   map[string]any
-}
-
-func newWorld(t *testing.T) *world {
+func newFlow(t *testing.T, env *testsupport.Env) *flow {
 	t.Helper()
-	db := databasetest.NewDB(t)
-	w := &world{t: t, writer: testsupport.NewWriter(), verifier: testsupport.NewVerifier(), assistant: testsupport.NewAssistant()}
 	application, err := app.New(app.Dependencies{
-		DB: db, Media: filesystem.NewStore(t.TempDir()), Processor: files{}, Transcriber: speech{},
-		Writer: w.writer, Verifier: w.verifier, Assistant: w.assistant, BcryptCost: bcrypt.MinCost, Random: rand.Reader,
+		DB: env.DB, Store: env.Store, Processor: env.Processor, Diarizer: env.Diarizer, Transcriber: env.Transcriber,
+		Describer: env.Describer, Writer: env.Writer, Finder: env.Finder, Answerer: env.Answerer, Hasher: env.Hasher,
+		Random: rand.Reader, Now: time.Now,
 	})
 	if err != nil {
-		t.Fatalf("new app: %v", err)
+		t.Fatal(err)
 	}
 	if err := application.Start(context.Background()); err != nil {
-		t.Fatalf("start: %v", err)
+		t.Fatal(err)
 	}
 	t.Cleanup(application.Stop)
 	server := httptest.NewServer(application.Handler())
 	t.Cleanup(server.Close)
-	w.url = server.URL
-
-	var output bytes.Buffer
-	if err := app.CreateEditor(context.Background(), app.EditorDependencies{DB: db, BcryptCost: bcrypt.MinCost, Random: rand.Reader, Output: &output}, "ana@example.com", "Ana Rivera"); err != nil {
-		t.Fatalf("create editor: %v", err)
-	}
-	_, password, _ := strings.Cut(output.String(), "Contraseña: ")
-	w.password = strings.TrimSpace(password)
-	return w
-}
-
-func (w *world) client() *client {
 	jar, _ := cookiejar.New(nil)
-	return &client{w: w, http: &http.Client{Jar: jar}}
+	return &flow{t: t, env: env, app: application, server: server, client: &http.Client{Jar: jar}}
 }
 
-func (w *world) editor() *client {
-	c := w.client()
-	got := c.send(http.MethodPost, "/auth/login", map[string]string{"email": "ana@example.com", "password": w.password}, nil)
-	if got.status != http.StatusOK {
-		w.t.Fatalf("login: %d %s", got.status, got.raw)
+func (f *flow) do(method, path string, payload any) (int, map[string]any) {
+	f.t.Helper()
+	var body io.Reader
+	if payload != nil {
+		raw, _ := json.Marshal(payload)
+		body = bytes.NewReader(raw)
 	}
-	return c
-}
-
-func (c *client) send(method, path string, body any, header map[string]string) answer {
-	c.w.t.Helper()
-	var payload io.Reader
-	contentType := ""
-	switch typed := body.(type) {
-	case nil:
-	case []byte:
-		payload = bytes.NewReader(typed)
-	default:
-		encoded, _ := json.Marshal(typed)
-		payload, contentType = bytes.NewReader(encoded), "application/json"
+	request, _ := http.NewRequest(method, f.server.URL+path, body)
+	if payload != nil {
+		request.Header.Set("Content-Type", "application/json")
 	}
-	request, _ := http.NewRequest(method, c.w.url+path, payload)
-	if contentType != "" {
-		request.Header.Set("Content-Type", contentType)
-	}
-	for name, value := range header {
-		request.Header.Set(name, value)
-	}
-	response, err := c.http.Do(request)
+	response, err := f.client.Do(request)
 	if err != nil {
-		c.w.t.Fatalf("%s %s: %v", method, path, err)
+		f.t.Fatal(err)
 	}
 	defer response.Body.Close()
 	raw, _ := io.ReadAll(response.Body)
-	result := answer{status: response.StatusCode, header: response.Header, raw: raw}
-	json.Unmarshal(raw, &result.body)
-	return result
+	var decoded map[string]any
+	_ = json.Unmarshal(raw, &decoded)
+	return response.StatusCode, decoded
 }
 
-func (c *client) expect(status int, method, path string, body any) answer {
-	c.w.t.Helper()
-	got := c.send(method, path, body, nil)
-	if got.status != status {
-		c.w.t.Fatalf("%s %s: expected %d, got %d %s", method, path, status, got.status, got.raw)
+func (f *flow) upload(title string) map[string]any {
+	f.t.Helper()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	_ = writer.WriteField("title", title)
+	_ = writer.WriteField("source", "upload")
+	part, _ := writer.CreateFormFile("file", "reunion.mp4")
+	_, _ = part.Write([]byte("recording"))
+	_ = writer.Close()
+	request, _ := http.NewRequest(http.MethodPost, f.server.URL+"/meetings", &body)
+	request.Header.Set("Content-Type", writer.FormDataContentType())
+	response, err := f.client.Do(request)
+	if err != nil {
+		f.t.Fatal(err)
 	}
-	return got
+	defer response.Body.Close()
+	raw, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusCreated {
+		f.t.Fatalf("upload = %d %s", response.StatusCode, raw)
+	}
+	var decoded map[string]any
+	_ = json.Unmarshal(raw, &decoded)
+	return decoded
 }
 
-func (c *client) upload(path, content string) answer {
-	var payload bytes.Buffer
-	form := multipart.NewWriter(&payload)
-	part, _ := form.CreateFormFile("file", "spot.mp4")
-	part.Write([]byte(content))
-	form.Close()
-	return c.send(http.MethodPost, path, payload.Bytes(), map[string]string{"Content-Type": form.FormDataContentType()})
-}
-
-func eventually(t *testing.T, what string, check func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(waitFor)
-	for !check() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
+func (f *flow) waitFor(path, status string) map[string]any {
+	f.t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		_, meeting := f.do(http.MethodGet, path, nil)
+		if meeting["status"] == status {
+			return meeting
 		}
-		time.Sleep(tickEvery)
+		time.Sleep(50 * time.Millisecond)
 	}
+	f.t.Fatalf("%s never reached %s", path, status)
+	return nil
 }
 
-func (c *client) waitVersion(base string, number int, status string) answer {
-	c.w.t.Helper()
-	var last answer
-	eventually(c.w.t, fmt.Sprintf("version %d to be %s", number, status), func() bool {
-		last = c.send(http.MethodGet, fmt.Sprintf("%s/versions/%d", base, number), nil, nil)
-		return last.body["status"] == status
-	})
-	return last
-}
-
-func (c *client) waitTasks(base string, number int, status string) answer {
-	c.w.t.Helper()
-	var last answer
-	eventually(c.w.t, "tasks to be "+status, func() bool {
-		last = c.send(http.MethodGet, fmt.Sprintf("%s/versions/%d/tasks", base, number), nil, nil)
-		return last.body["tasks_status"] == status
-	})
-	return last
-}
-
-func TestTheWholeFlowOfAProject(t *testing.T) {
-	w := newWorld(t)
-	editor, client := w.editor(), w.client()
-
-	created := editor.expect(http.StatusCreated, http.MethodPost, "/projects", map[string]string{"name": "Spot de lanzamiento", "client": "Café Andino"})
-	editorBase := fmt.Sprintf("/projects/%d", int64(created.body["id"].(float64)))
-	reviewBase := "/reviews/" + created.body["review_token"].(string)
-
-	if got := editor.upload(editorBase+"/versions", notAVideo); got.status != http.StatusAccepted {
-		t.Fatalf("upload of a broken file: %d %s", got.status, got.raw)
-	}
-	failed := editor.waitVersion(editorBase, 1, "failed")
-	if failed.body["failure"] != domain.ErrProcessingUnreadable.Message {
-		t.Fatalf("the editor learns why: %s", failed.raw)
-	}
-	client.expect(http.StatusNotFound, http.MethodGet, reviewBase+"/versions/1", nil)
-
-	if got := editor.upload(editorBase+"/versions", videoBytes); got.status != http.StatusAccepted {
-		t.Fatalf("upload: %d %s", got.status, got.raw)
-	}
-	ready := editor.waitVersion(editorBase, 1, "ready")
-	if ready.body["failure"] != nil || ready.body["media"] == nil {
-		t.Fatalf("the retry replaces the failed attempt: %s", ready.raw)
-	}
-	detail := client.expect(http.StatusOK, http.MethodGet, reviewBase, nil)
-	if detail.body["status"] != "in_review" || len(detail.body["versions"].([]any)) != 1 || detail.body["review_token"] != nil {
-		t.Fatalf("the client sees one version in review: %s", detail.raw)
-	}
-
-	part := client.send(http.MethodGet, reviewBase+"/versions/1/video", nil, map[string]string{"Range": "bytes=10-15"})
-	if part.status != http.StatusPartialContent || string(part.raw) != "abcdef" {
-		t.Fatalf("video range: %d %q", part.status, part.raw)
-	}
-	subtitles := client.expect(http.StatusOK, http.MethodGet, reviewBase+"/versions/1/subtitles", nil)
-	if !strings.Contains(string(subtitles.raw), "00:00:00.000 --> 00:00:02.000\nBienvenidos a nuestro spot.") {
-		t.Fatalf("subtitles: %q", subtitles.raw)
-	}
-	if transcript := client.expect(http.StatusOK, http.MethodGet, reviewBase+"/versions/1/transcript", nil); len(transcript.body["items"].([]any)) != 1 {
-		t.Fatalf("transcript: %s", transcript.raw)
-	}
-	client.expect(http.StatusOK, http.MethodGet, reviewBase+"/versions/1/poster", nil)
-
-	for _, comment := range []map[string]any{
-		{"frame": 30, "author": "Lucía Rojas", "body": "El logo se ve chico"},
-		{"frame": 60, "author": "Lucía Rojas", "body": "Sube el volumen de la música"},
-	} {
-		client.expect(http.StatusCreated, http.MethodPost, reviewBase+"/versions/1/comments", comment)
-	}
-	client.expect(http.StatusOK, http.MethodPost, reviewBase+"/versions/1/decision", map[string]string{"decision": "changes_requested", "author": "Lucía Rojas"})
-	board := client.waitTasks(reviewBase, 1, "ready")
-	if len(board.body["tasks"].([]any)) != 2 {
-		t.Fatalf("every comment became a task: %s", board.raw)
-	}
-	if inputs := w.writer.Inputs(); len(inputs) != 1 || len(inputs[0].Comments) != 2 || len(inputs[0].Comments[0].Image) == 0 {
-		t.Fatalf("the writer received both comments with their frames: %+v", inputs)
-	}
-
-	if got := editor.upload(editorBase+"/versions", videoBytes+"-v2"); got.status != http.StatusAccepted {
-		t.Fatalf("upload of the second version: %d %s", got.status, got.raw)
-	}
-	editor.waitVersion(editorBase, 2, "ready")
-	var verified []any
-	eventually(t, "both tasks to be verified in v2", func() bool {
-		verified = client.send(http.MethodGet, reviewBase+"/versions/2/tasks", nil, nil).body["tasks"].([]any)
-		done := 0
-		for _, item := range verified {
-			if verification, ok := item.(map[string]any)["verification"].(map[string]any); ok && verification["status"] == "done" {
-				done++
-			}
-		}
-		return len(verified) == 2 && done == 2
-	})
-	if inputs := w.verifier.Inputs(); len(inputs) != 2 || len(inputs[0].BeforeImage) == 0 || len(inputs[0].AfterImage) == 0 {
-		t.Fatalf("the verifier compared frames of both versions: %d inputs", len(inputs))
-	}
-	first := verified[0].(map[string]any)
-	taskPath := fmt.Sprintf("%s/versions/2/tasks/%d", reviewBase, int64(first["id"].(float64)))
-	if frame := client.expect(http.StatusOK, http.MethodGet, taskPath+"/frames/before", nil); !strings.HasPrefix(string(frame.raw), "frame@") {
-		t.Fatalf("before frame: %q", frame.raw)
-	}
-	client.expect(http.StatusOK, http.MethodGet, taskPath+"/frames/after", nil)
-
-	for _, item := range verified {
-		path := fmt.Sprintf("%s/versions/2/tasks/%d/confirmation", reviewBase, int64(item.(map[string]any)["id"].(float64)))
-		closed := client.expect(http.StatusOK, http.MethodPut, path, map[string]string{"confirmation": "closed", "author": "Lucía Rojas"})
-		if closed.body["status"] != "closed" {
-			t.Fatalf("closed: %s", closed.raw)
+func configure(env *testsupport.Env) {
+	env.Diarizer.Turns = []domain.SpeechTurn{{StartMs: 0, EndMs: 5000, Group: 0}, {StartMs: 10000, EndMs: 15000, Group: 1}}
+	env.Transcriber.Words = append(testsupport.Words("Hola", "soy", "Lucía."), testsupport.WordsFrom(10000, "Hola", "Lucía,", "yo", "soy", "Martín.")...)
+	env.Processor.Scores = []domain.SceneScore{{AtMs: 20000, Score: 0.4}}
+	env.Describer.Visible = "Ventas Q3: 1.240 unidades"
+	env.Writer.Build = func(input domain.NotesInput) domain.NotesDraft {
+		first, second := input.Digest.Segments[0], input.Digest.Segments[1]
+		return domain.NotesDraft{
+			Summary:     "Se presentaron " + domain.SpeakerMarker(first.SpeakerID) + " y " + domain.SpeakerMarker(second.SpeakerID) + ".",
+			Chapters:    []domain.ChapterDraft{{Title: "Presentaciones", Summary: "Se presentan.", SegmentID: first.ID}},
+			Tasks:       []domain.TaskDraft{{Text: "Enviar el informe.", OwnerSpeakerID: &first.SpeakerID, DueOn: "2026-12-15", DueText: "el lunes", SegmentID: &second.ID}},
+			Suggestions: []domain.SuggestionDraft{{SpeakerID: first.SpeakerID, Name: "Lucía", SegmentID: first.ID}},
+			Questions:   []string{"¿Quién se presentó?"},
 		}
 	}
-	approved := client.expect(http.StatusOK, http.MethodPost, reviewBase+"/versions/2/decision", map[string]string{"decision": "approved", "author": "Lucía Rojas"})
-	if approved.body["decision"] != "approved" {
-		t.Fatalf("approved: %s", approved.raw)
-	}
-	if status := editor.expect(http.StatusOK, http.MethodGet, editorBase, nil).body["status"]; status != "approved" {
-		t.Fatalf("the project is approved: %v", status)
-	}
-	if got := editor.upload(editorBase+"/versions", videoBytes); got.status != http.StatusConflict || got.body["code"] != "project_approved" {
-		t.Fatalf("no uploads after approval: %d %s", got.status, got.raw)
-	}
+	env.Answerer.Chunks = []string{"Se presentaron dos personas."}
+}
 
-	stream := client.send(http.MethodPost, reviewBase+"/assistant", map[string]any{"messages": []map[string]string{{"role": "user", "content": "¿Qué falta?"}}}, nil)
-	if stream.status != http.StatusOK || !strings.HasSuffix(string(stream.raw), "event: done\ndata: {}\n\n") {
-		t.Fatalf("assistant: %d %q", stream.status, stream.raw)
+func TestProductFlowFromUploadToAnswers(t *testing.T) {
+	env := testsupport.NewEnv(t)
+	configure(env)
+	f := newFlow(t, env)
+	status, _ := f.do(http.MethodPost, "/auth/signup", map[string]string{"name": "Ana", "email": "ana@example.com", "password": "secret-123"})
+	if status != http.StatusCreated {
+		t.Fatalf("signup = %d", status)
 	}
-	if digests := w.assistant.Digests(); len(digests) != 1 || digests[0].Status != domain.ProjectStatusApproved || len(digests[0].Versions) != 2 || len(digests[0].Tasks) != 2 {
-		t.Fatalf("the assistant knows the whole project: %+v", digests)
+	created := f.upload("Reunión de ventas")
+	path := "/meetings/" + formatID(created["id"])
+	ready := f.waitFor(path, "ready")
+	if ready["stage"] != nil || ready["has_speech"] != true || len(ready["speakers"].([]any)) != 2 || ready["notes_stale"] != false {
+		t.Fatalf("meeting = %v", ready)
 	}
+	_, transcript := f.do(http.MethodGet, path+"/transcript", nil)
+	if len(transcript["items"].([]any)) != 2 {
+		t.Fatalf("transcript = %v", transcript)
+	}
+	_, notes := f.do(http.MethodGet, path+"/notes", nil)
+	if !strings.Contains(notes["summary"].(string), "Hablante 1") || len(notes["tasks"].([]any)) != 1 {
+		t.Fatalf("notes = %v", notes)
+	}
+	_, speakers := f.do(http.MethodGet, path+"/speakers", nil)
+	first := speakers["items"].([]any)[0].(map[string]any)
+	suggestion := first["suggestions"].([]any)[0].(map[string]any)
+	accept := path + "/speakers/" + formatID(first["id"]) + "/suggestions/" + formatID(suggestion["id"]) + "/accept"
+	if status, named := f.do(http.MethodPost, accept, nil); status != http.StatusOK || named["name"] != "Lucía" {
+		t.Fatalf("accept = %d %v", status, named)
+	}
+	_, notes = f.do(http.MethodGet, path+"/notes", nil)
+	if !strings.Contains(notes["summary"].(string), "Lucía") {
+		t.Fatalf("names are resolved on read: %v", notes["summary"])
+	}
+	_, search := f.do(http.MethodGet, "/search?q=ventas", nil)
+	if len(search["items"].([]any)) == 0 {
+		t.Fatalf("search = %v", search)
+	}
+	if status, _ := f.do(http.MethodPost, path+"/notes/regenerate", nil); status != http.StatusAccepted {
+		t.Fatalf("regenerate = %d", status)
+	}
+	f.waitFor(path, "ready")
+	clipStatus, clipBody := f.do(http.MethodPost, path+"/clips", map[string]any{
+		"title": "Presentación",
+		"start": map[string]any{"segment_id": firstSegment(transcript), "word": 0},
+		"end":   map[string]any{"segment_id": firstSegment(transcript), "word": 2},
+	})
+	if clipStatus != http.StatusBadRequest {
+		t.Fatalf("a clip shorter than 5 seconds is refused: %d %v", clipStatus, clipBody)
+	}
+	segments := transcript["items"].([]any)
+	clipStatus, clipBody = f.do(http.MethodPost, path+"/clips", map[string]any{
+		"title": "Presentación",
+		"start": map[string]any{"segment_id": firstSegment(transcript), "word": 0},
+		"end":   map[string]any{"segment_id": segments[1].(map[string]any)["id"], "word": 4},
+	})
+	if clipStatus != http.StatusAccepted {
+		t.Fatalf("clip = %d %v", clipStatus, clipBody)
+	}
+	clipPath := path + "/clips/" + formatID(clipBody["id"])
+	f.waitFor(clipPath, "ready")
+	if len(env.Processor.LastRender.Cues) == 0 {
+		t.Fatal("the clip was rendered with subtitles")
+	}
+}
+
+func firstSegment(transcript map[string]any) any {
+	return transcript["items"].([]any)[0].(map[string]any)["id"]
+}
+
+func formatID(value any) string {
+	return strings.TrimSuffix(strings.TrimSpace(jsonString(value)), ".0")
+}
+
+func jsonString(value any) string {
+	raw, _ := json.Marshal(value)
+	return string(raw)
+}
+
+func TestFailedMeetingRetriesFromItsStage(t *testing.T) {
+	env := testsupport.NewEnv(t)
+	configure(env)
+	env.Writer.Err = testsupport.ErrInjected
+	f := newFlow(t, env)
+	f.do(http.MethodPost, "/auth/signup", map[string]string{"name": "Ana", "email": "ana@example.com", "password": "secret-123"})
+	created := f.upload("Falla")
+	path := "/meetings/" + formatID(created["id"])
+	failed := f.waitFor(path, "failed")
+	if failed["failure"].(map[string]any)["stage"] != "notes" || failed["can"].(map[string]any)["retry"] != true {
+		t.Fatalf("meeting = %v", failed)
+	}
+	_, transcript := f.do(http.MethodGet, path+"/transcript", nil)
+	if len(transcript["items"].([]any)) == 0 {
+		t.Fatal("the transcript stays visible after a notes failure")
+	}
+	env.Writer.Err = nil
+	if status, _ := f.do(http.MethodPost, path+"/retry", nil); status != http.StatusAccepted {
+		t.Fatalf("retry = %d", status)
+	}
+	f.waitFor(path, "ready")
+}
+
+func TestStartupResumesWhatWasProcessing(t *testing.T) {
+	env := testsupport.NewEnv(t)
+	configure(env)
+	account := env.Account(t, "ana@example.com")
+	pending := env.Uploaded(t, account.ID, "Interrumpida", true, true)
+	f := newFlow(t, env)
+	f.do(http.MethodPost, "/auth/login", map[string]string{"email": "ana@example.com", "password": "secret-123"})
+	f.waitFor("/meetings/"+formatID(float64(pending.ID)), "ready")
 }

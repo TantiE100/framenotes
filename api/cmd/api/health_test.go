@@ -28,14 +28,14 @@ func serveReady(t *testing.T, status int) {
 
 func TestHealthcheckPassesWhenTheAPIIsReady(t *testing.T) {
 	serveReady(t, http.StatusOK)
-	if err := dispatch(context.Background(), []string{"healthcheck"}, &strings.Builder{}); err != nil {
+	if err := dispatch(context.Background(), []string{"healthcheck"}); err != nil {
 		t.Fatalf("a ready API is healthy, got %v", err)
 	}
 }
 
 func TestHealthcheckFailsWhenTheAPIIsNotReady(t *testing.T) {
 	serveReady(t, http.StatusServiceUnavailable)
-	err := dispatch(context.Background(), []string{"healthcheck"}, &strings.Builder{})
+	err := dispatch(context.Background(), []string{"healthcheck"})
 	if err == nil || !strings.Contains(err.Error(), "503") {
 		t.Fatalf("a 503 from /ready is unhealthy and says why, got %v", err)
 	}
@@ -49,22 +49,22 @@ func TestHealthcheckFailsWhenNothingListens(t *testing.T) {
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
 	t.Setenv("PORT", strconv.Itoa(port))
-	if err := dispatch(context.Background(), []string{"healthcheck"}, &strings.Builder{}); err == nil {
+	if err := dispatch(context.Background(), []string{"healthcheck"}); err == nil {
 		t.Fatal("without a server the healthcheck fails")
 	}
 }
 
 func TestHealthcheckNeedsThePort(t *testing.T) {
 	t.Setenv("PORT", "")
-	err := dispatch(context.Background(), []string{"healthcheck"}, &strings.Builder{})
+	err := dispatch(context.Background(), []string{"healthcheck"})
 	if err == nil || !strings.Contains(err.Error(), "PORT") {
 		t.Fatalf("without PORT the healthcheck fails instead of guessing, got %v", err)
 	}
 }
 
 func TestHealthcheckTakesNoArguments(t *testing.T) {
-	err := dispatch(context.Background(), []string{"healthcheck", "extra"}, &strings.Builder{})
-	if err == nil || !strings.Contains(err.Error(), "usage: healthcheck") {
+	err := dispatch(context.Background(), []string{"healthcheck", "extra"})
+	if err == nil || !strings.Contains(err.Error(), "usage: run without arguments") {
 		t.Fatalf("extra arguments are rejected with the usage, got %v", err)
 	}
 }

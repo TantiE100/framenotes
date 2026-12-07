@@ -189,11 +189,11 @@ El motivo de una reunión o de un clip fallido se guarda en español, listo para
 | Capa | Tipo | Cómo | Cobertura mínima |
 |---|---|---|---|
 | `domain` | Unitaria pura | Tablas de casos; los límites se prueban por los dos lados. Los algoritmos (filtro de voz, fragmentos, realineación, escenas, plegado, citas, marcadores, validación de la IA) con series armadas a mano | 95 % |
-| `application` | Unitaria con fakes | Un fake en memoria por puerto en `testsupport`, con la misma semántica que el adaptador real, y fakes que fallan a propósito; cada paso del procesamiento con su reanudación. Sin base de datos | 90 % |
+| `application` | Unitaria con PostgreSQL real y fakes de los adaptadores | Los repositorios son los reales sobre una base nueva por prueba; ffmpeg, sherpa, whisper, Claude, el hash y la cola son fakes de `testsupport`, y fallan a propósito cuando se prueba un error (`Break` borra una tabla). Cada paso del procesamiento con su reanudación | 90 % |
 | `outbound/postgres` | Integración | PostgreSQL real, una base nueva por prueba; incluye la búsqueda sin tildes y la de texto completo, y que una cuenta nunca lea filas de otra | 80 % |
 | `outbound/ffmpeg`, `outbound/whisper`, `outbound/sherpa`, `outbound/filesystem` | Integración | Grabaciones de prueba generadas con ffmpeg y `say` (diálogo de dos voces con diapositivas, vertical, solo audio, sin voz, WebM sin duración, MP4 fragmentado, dañado) y los modelos reales | 80 % |
 | `outbound/anthropic` | Unitaria | Servidor HTTP falso con respuestas grabadas: arma bien el pedido (esquema, imágenes, caché) y traduce la respuesta, el streaming y los errores | 80 % |
-| `inbound/rest` | Contrato HTTP | `httptest` con fakes: acceso por nivel, aislamiento entre cuentas, links desactivados, códigos de error, límites y rangos. Cada pedido y respuesta se valida contra `contract/http.yaml` | 80 % |
+| `inbound/rest` | Contrato HTTP | `httptest` con PostgreSQL real y fakes de los adaptadores: acceso por nivel, aislamiento entre cuentas, links desactivados, códigos de error, límites y rangos. Cada pedido y respuesta se valida contra `contract/http.yaml` | 80 % |
 | `platform` | Unitaria o integración | Según la pieza | 80 % |
 | `internal/app` | Punta a punta | El armado real con PostgreSQL y fakes de ffmpeg, sherpa, whisper y Claude, en el flujo completo del producto | 80 % |
 
