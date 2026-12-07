@@ -1,6 +1,6 @@
 # Framenotes
 
-Revisión de video con clientes: el editor sube versiones, el cliente comenta cuadros con dibujos, la IA convierte los comentarios en tareas y verifica en la versión siguiente que se hayan aplicado.
+Notas con IA para grabaciones de reuniones y clases: transcribe con quién habló, lee lo que se mostró en pantalla, redacta resumen, capítulos, decisiones y tareas, sigue los pendientes entre reuniones y responde preguntas citando el momento exacto.
 
 Para levantarlo: copia `.env.example` a `.env`, completa las claves vacías y corre `make up`.
 
