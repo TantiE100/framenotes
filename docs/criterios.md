@@ -5,157 +5,142 @@ Cada feature tiene su historia de usuario y sus criterios en formato dado / cuan
 | # | Feature | Usuario |
 |---|---|---|
 | F1 | Cuenta | Usuario |
-| F2 | Biblioteca | Usuario |
-| F3 | Subir una grabación | Usuario |
-| F4 | Grabar desde el navegador | Usuario |
-| F5 | Procesamiento | Usuario |
-| F6 | Reproductor y transcripción | Ambos |
-| F7 | Hablantes | Usuario |
-| F8 | Corregir la transcripción | Usuario |
-| F9 | Escenas | Ambos |
-| F10 | Notas con IA | Ambos |
-| F11 | Pendientes y seguimiento | Usuario |
-| F12 | Preguntar | Usuario |
-| F13 | Clips | Ambos |
-| F14 | Compartir | Ambos |
+| F2 | Inicio | Usuario |
+| F3 | Fuentes | Usuario |
+| F4 | Datos | Usuario |
+| F5 | Generación | Usuario |
+| F6 | Editor | Usuario |
+| F7 | Agente | Usuario |
+| F8 | Gráficos conectados | Usuario |
+| F9 | Plantillas | Usuario |
+| F10 | Preferencias | Usuario |
+| F11 | Presentar | Ambos |
+| F12 | Exportar | Usuario |
+| F13 | Compartir | Ambos |
 
 ## F1 · Cuenta
 
-Como usuario, quiero crear mi cuenta y entrar con mi correo para tener mi biblioteca de reuniones.
+Como usuario, quiero crear mi cuenta y entrar con mi correo para tener mis presentaciones, plantillas y preferencias.
 
-- **CA1.1** Dado alguien sin cuenta, cuando se registra con nombre, correo y una contraseña válida, entonces entra a su biblioteca vacía.
+- **CA1.1** Dado alguien sin cuenta, cuando se registra con nombre, correo y una contraseña válida, entonces entra al inicio.
 - **CA1.2** Dado un correo ya registrado, cuando intenta registrarse con él, entonces ve «Ya hay una cuenta con este correo» bajo el campo.
-- **CA1.3** Dado un usuario con cuenta, cuando entra con su correo y contraseña, entonces ve su biblioteca; con datos incorrectos ve «El correo o la contraseña no son correctos», sin decir cuál falló.
+- **CA1.3** Dado un usuario con cuenta, cuando entra con datos correctos, entonces ve el inicio; con datos incorrectos ve «El correo o la contraseña no son correctos», sin decir cuál falló.
 - **CA1.4** Dado un campo vacío o inválido, cuando envía el formulario, entonces el error aparece bajo ese campo y no se envía nada.
 - **CA1.5** Dado alguien sin sesión, cuando abre una pantalla de la app, entonces va al acceso y, al entrar, vuelve a la pantalla que había pedido.
-- **CA1.6** Dado un usuario con sesión, cuando cierra sesión, entonces vuelve al acceso y la app deja de responderle.
-- **CA1.7** Dados dos usuarios, cuando uno abre la dirección de una reunión del otro, entonces ve «No encontramos esta reunión», igual que si no existiera.
+- **CA1.6** Dados dos usuarios, cuando uno abre la dirección de una presentación del otro, entonces ve «No encontramos esta presentación», igual que si no existiera.
 
-## F2 · Biblioteca
+## F2 · Inicio
 
-Como usuario, quiero ver y buscar todas mis reuniones para encontrar rápido lo que se dijo.
+Como usuario, quiero empezar una presentación diciendo lo que necesito, sin configurar nada.
 
-- **CA2.1** Dado un usuario con reuniones, cuando abre la biblioteca, entonces las ve de la más reciente a la más antigua, con miniatura, título, fecha, duración, hablantes y estado.
-- **CA2.2** Dado un usuario sin reuniones, cuando abre la biblioteca, entonces ve cómo subir o grabar la primera.
-- **CA2.3** Dada una búsqueda de al menos dos letras, cuando la escribe, entonces ve los fragmentos de todas sus reuniones que la contienen, sin distinguir mayúsculas ni tildes, con la reunión, el hablante, el momento y la coincidencia resaltada; al tocar uno, la reunión se abre en ese momento.
-- **CA2.4** Dada una reunión, cuando le cambia el título, entonces el título nuevo aparece en toda la app.
-- **CA2.5** Dada una reunión, cuando la borra y confirma, entonces desaparecen la reunión, sus archivos, sus clips y sus links, y sus tareas dejan de aparecer en «Pendientes».
+- **CA2.1** Dado el inicio, cuando lo abre, entonces ve la caja «¿Qué presentación necesitas?», la plantilla sugerida por sus preferencias, ejemplos de pedidos y sus presentaciones recientes con su miniatura.
+- **CA2.2** Dado un pedido escrito, cuando lo envía, con o sin archivos adjuntos, entonces se crea la presentación y entra al editor viendo cómo se genera.
+- **CA2.3** Dado un ejemplo de pedido, cuando lo toca, entonces se copia a la caja para editarlo antes de enviar.
+- **CA2.4** Dadas sus presentaciones, cuando busca por título o contenido, entonces ve las que coinciden, sin distinguir mayúsculas ni tildes.
+- **CA2.5** Dada una presentación, cuando la duplica, la renombra o la borra (con confirmación), entonces el cambio se ve en el inicio.
 
-## F3 · Subir una grabación
+## F3 · Fuentes
 
-Como usuario, quiero subir una grabación que ya tengo para obtener sus notas.
+Como usuario, quiero darle al agente mis documentos para que la presentación diga lo que dicen ellos.
 
-- **CA3.1** Dado un archivo de un formato permitido, de hasta 60 minutos y 2 GB, cuando lo suelta o lo elige, entonces ve el avance de la subida y, al terminar, la reunión aparece procesándose.
-- **CA3.2** Dado un archivo de otro formato o de más de 2 GB, cuando lo elige, entonces ve el motivo antes de que empiece la subida.
-- **CA3.3** Dado un archivo de más de 60 minutos o que no es una grabación válida, cuando termina de subirse, entonces ve el motivo y no se crea la reunión.
-- **CA3.4** Dada una subida en curso, cuando la cancela, entonces se detiene y no queda ninguna reunión a medias.
-- **CA3.5** Dada una subida, cuando el título queda vacío, entonces la reunión toma el nombre del archivo sin la extensión.
+- **CA3.1** Dado un PDF, DOCX, Markdown o texto pegado de hasta 20 MB, cuando lo adjunta al pedido o a una presentación, entonces aparece en Fuentes con su nombre, sus páginas y un resumen de una línea.
+- **CA3.2** Dado un archivo de otro formato, de más de 20 MB, sin texto legible o una undécima fuente, cuando lo adjunta, entonces ve el motivo y no se agrega.
+- **CA3.3** Dada una diapositiva hecha con una fuente, cuando el usuario mira sus notas, entonces ve de qué fuente y de qué página salió cada afirmación.
+- **CA3.4** Dada una fuente, cuando la quita, entonces el agente deja de usarla y las diapositivas que dependían de ella se marcan para revisar.
 
-## F4 · Grabar desde el navegador
+## F4 · Datos
 
-Como usuario, quiero grabar mi pantalla o mi cámara con el micrófono sin instalar nada.
+Como usuario, quiero subir mi Excel y que el agente entienda los datos sin que yo los explique.
 
-- **CA4.1** Dado un navegador compatible, cuando elige «Pantalla» o «Cámara» y da los permisos, entonces ve la vista previa, el tiempo transcurrido y el nivel del micrófono mientras graba.
-- **CA4.2** Dada una grabación en curso, cuando la detiene, o deja de compartir la pantalla desde el navegador, entonces la grabación se sube sola como una reunión nueva.
-- **CA4.3** Dado un permiso denegado, cuando intenta grabar, entonces ve qué permiso falta y cómo darlo.
-- **CA4.4** Dada una grabación que llega a 60 minutos, cuando se cumple el límite, entonces se detiene y se sube sola.
-- **CA4.5** Dado un navegador que no puede grabar, cuando abre la grabación, entonces ve que puede subir un archivo en su lugar.
+- **CA4.1** Dado un CSV o XLSX válido, cuando lo sube, entonces ve la tabla con sus columnas, el tipo detectado de cada una (texto, número, fecha) y sus primeras filas, y puede corregir un tipo mal detectado.
+- **CA4.2** Dado un Excel con varias hojas, cuando lo sube, entonces elige qué hoja usar, con la primera sugerida.
+- **CA4.3** Dada una tabla subida, cuando el agente la analiza, entonces propone de 3 a 5 hallazgos con su cifra, y cada uno se puede convertir en una diapositiva.
+- **CA4.4** Dado un archivo de más de 50 000 filas o 10 MB, o una sexta tabla, cuando lo sube, entonces ve el motivo y no se agrega.
+- **CA4.5** Dada una tabla pegada desde una hoja de cálculo, cuando la pega en el chat o en Datos, entonces se reconoce como tabla.
 
-## F5 · Procesamiento
+## F5 · Generación
 
-Como usuario, quiero ver en qué va el procesamiento para saber cuándo estarán mis notas.
+Como usuario, quiero ver cómo se arma la presentación y que quede lista para usar.
 
-- **CA5.1** Dada una reunión procesándose, cuando la abre o la ve en la biblioteca, entonces ve la etapa actual (preparar, separar hablantes, transcribir, detectar escenas, redactar notas) y se actualiza sola.
-- **CA5.2** Dada una etapa terminada, cuando su resultado ya sirve (el video o la transcripción), entonces se puede ver aunque las etapas siguientes sigan corriendo.
-- **CA5.3** Dada una grabación sin voz, cuando termina de procesarse, entonces la reunión dice «No se detectó voz en esta grabación» y no tiene transcripción ni notas.
-- **CA5.4** Dado un procesamiento que falla, cuando el usuario abre la reunión, entonces ve en qué etapa falló y por qué, y puede reintentar desde esa etapa o borrarla.
-- **CA5.5** Dado un servidor que se reinicia a mitad de un procesamiento, cuando vuelve, entonces el procesamiento continúa sin intervención del usuario.
+- **CA5.1** Dado un pedido, cuando empieza la generación, entonces ve el esquema propuesto (títulos de las diapositivas) y luego cada diapositiva aparece a medida que se crea.
+- **CA5.2** Dada una presentación generada, cuando termina, entonces tiene portada, desarrollo, cierre, notas del presentador en cada diapositiva y la plantilla aplicada, con la cantidad de diapositivas pedida o, si no se pidió, entre 6 y 12.
+- **CA5.3** Dado un pedido con datos, cuando se genera, entonces incluye al menos un gráfico o una cifra destacada calculados de los datos.
+- **CA5.4** Dado un pedido que necesita información que no está en el pedido ni en las fuentes (cifras, nombres), cuando se genera, entonces el agente pregunta o lo marca como pendiente en la diapositiva, sin inventarlo.
+- **CA5.5** Dada una generación en curso, cuando el usuario la detiene, entonces se conservan las diapositivas ya creadas.
+- **CA5.6** Dada una falla de la IA, cuando ocurre, entonces ve el motivo y puede reintentar sin perder lo ya creado.
 
-## F6 · Reproductor y transcripción
+## F6 · Editor
 
-Como usuario o invitado, quiero seguir la transcripción mientras veo el video y saltar a cualquier momento.
+Como usuario, quiero revisar y retocar la presentación directamente.
 
-- **CA6.1** Dada una reunión lista, cuando reproduce, entonces la palabra que se está diciendo se resalta y la transcripción la mantiene a la vista, salvo que el usuario esté desplazándose por su cuenta; «Volver al momento actual» la recupera.
-- **CA6.2** Dada cualquier palabra de la transcripción, cuando la toca, entonces el video salta a esa palabra.
-- **CA6.3** Dada una búsqueda dentro de la reunión, cuando la escribe, entonces ve cuántas coincidencias hay, se resaltan y puede ir de una a otra.
-- **CA6.4** Dado el reproductor, cuando lo usa, entonces puede reproducir, pausar, saltar 5 segundos, cambiar la velocidad (1×, 1,25×, 1,5×, 2×) y activar los subtítulos; en escritorio, también con el teclado.
-- **CA6.5** Dada una grabación de solo audio, cuando la abre, entonces ve la forma de onda en lugar del video y todo lo demás funciona igual.
-- **CA6.6** Dada la línea de tiempo, cuando la ve, entonces distingue por color los tramos de cada hablante y las marcas de los capítulos.
+- **CA6.1** Dada una presentación, cuando la abre, entonces ve la diapositiva actual grande, las miniaturas de todas y el chat del agente, y navega con las miniaturas o con el teclado.
+- **CA6.2** Dado un texto de una diapositiva, cuando hace doble clic y lo edita, entonces el cambio se guarda solo y respeta la plantilla.
+- **CA6.3** Dadas las miniaturas, cuando arrastra una, la duplica o la borra, entonces el orden y el contenido cambian.
+- **CA6.4** Dado cualquier cambio del usuario o del agente, cuando pulsa deshacer o rehacer, entonces vuelve al estado anterior o al siguiente; en el historial ve cada cambio con su autor y puede volver a cualquiera.
+- **CA6.5** Dada una diapositiva, cuando cambia su diseño desde la lista de diseños de la plantilla, entonces el contenido se reacomoda sin perderse.
+- **CA6.6** Dadas las notas del presentador, cuando las edita, entonces se guardan con la diapositiva.
 
-## F7 · Hablantes
+## F7 · Agente
 
-Como usuario, quiero poner nombre a cada voz para saber quién dijo qué.
+Como usuario, quiero pedir cambios con mis palabras y que el agente haga solo eso.
 
-- **CA7.1** Dado un hablante, cuando le pone nombre, entonces el nombre aparece en toda la reunión: transcripción, notas, tareas y respuestas nuevas de Preguntar.
-- **CA7.2** Dado alguien que se presentó en la grabación («soy Ana, de ventas»), cuando la reunión termina de procesarse, entonces la app sugiere ese nombre para su hablante, con el momento en que se presentó.
-- **CA7.3** Dada una sugerencia, cuando la acepta o la descarta, entonces se aplica o desaparece; nunca se aplica sola.
-- **CA7.4** Dado un fragmento atribuido al hablante equivocado, cuando le asigna otro hablante, entonces el fragmento cambia de hablante.
-- **CA7.5** Dado un nombre vacío o de más de 60 caracteres, cuando lo guarda, entonces ve el motivo y el nombre anterior se conserva.
+- **CA7.1** Dado un pedido en el chat, cuando el agente responde, entonces la respuesta llega escribiéndose y muestra los pasos que dio y las diapositivas que cambió, que se resaltan un momento.
+- **CA7.2** Dado un elemento seleccionado en una diapositiva (un título, un gráfico, una viñeta), cuando escribe un pedido, entonces el agente lo aplica a ese elemento.
+- **CA7.3** Dado un pedido sobre una diapositiva, cuando el agente lo cumple, entonces las demás diapositivas no cambian.
+- **CA7.4** Dado un pedido que reemplaza mucho contenido («rehazla entera»), cuando lo envía, entonces el agente describe lo que va a cambiar y espera la confirmación.
+- **CA7.5** Dado un cambio del agente que no le gusta, cuando pulsa «Deshacer» en esa respuesta, entonces vuelve todo lo que ese cambio tocó.
+- **CA7.6** Dado un pedido imposible o fuera de alcance («hazme un video»), cuando lo envía, entonces el agente explica qué no puede hacer y qué alternativa ofrece.
 
-## F8 · Corregir la transcripción
+## F8 · Gráficos conectados
 
-Como usuario, quiero corregir lo que la transcripción entendió mal para que las notas y las búsquedas sean exactas.
+Como usuario, quiero gráficos correctos de mis datos que se actualicen si cambian los datos.
 
-- **CA8.1** Dado un fragmento, cuando edita su texto y guarda, entonces el fragmento muestra el texto corregido y sigue sincronizado con el video.
-- **CA8.2** Dado un fragmento corregido, cuando busca una palabra del texto nuevo, entonces lo encuentra, en la reunión y en la biblioteca.
-- **CA8.3** Dada una corrección, cuando las notas son anteriores a ella, entonces la reunión avisa que las notas pueden estar desactualizadas y ofrece regenerarlas.
-- **CA8.4** Dado un texto vacío, cuando guarda, entonces ve el motivo y el texto anterior se conserva.
+- **CA8.1** Dado un pedido de gráfico («ventas por región en 2026»), cuando el agente lo crea, entonces el gráfico muestra los valores correctos de la tabla, con su tipo, sus ejes, sus unidades y la fuente al pie.
+- **CA8.2** Dado un gráfico, cuando lo selecciona, entonces ve y cambia el tipo, la columna, la agrupación, el filtro y el orden sin pasar por el chat.
+- **CA8.3** Dada una tabla reemplazada por una versión nueva con las mismas columnas, cuando se reemplaza, entonces todos sus gráficos y cifras se recalculan; si falta una columna, los gráficos afectados se marcan para revisar.
+- **CA8.4** Dada una cifra en el texto de una diapositiva que sale de los datos, cuando el usuario pasa el cursor, entonces ve cómo se calculó.
 
-## F9 · Escenas
+## F9 · Plantillas
 
-Como usuario o invitado, quiero ver qué se mostró en pantalla y en qué momento.
+Como usuario, quiero usar la plantilla de mi universidad o mi empresa, o una buena incluida.
 
-- **CA9.1** Dada una grabación con pantalla compartida, cuando termina de procesarse, entonces la reunión muestra una tira con una miniatura por cada cambio de lo que se ve, con su momento.
-- **CA9.2** Dada una escena, cuando la toca, entonces el video salta a ese momento y se ve la descripción de la IA con el texto legible del cuadro.
-- **CA9.3** Dada una búsqueda en la biblioteca, cuando el texto aparece en una escena (en una diapositiva, por ejemplo), entonces el resultado lo muestra como «En pantalla», con su miniatura.
-- **CA9.4** Dada una cámara fija o una pantalla que casi no cambia, cuando termina de procesarse, entonces no se generan escenas repetidas: como máximo una cada 10 segundos.
+- **CA9.1** Dada la galería de plantillas, cuando la abre, entonces ve las incluidas y las propias con una vista previa de sus diseños.
+- **CA9.2** Dado un PPTX, cuando crea una plantilla desde él, entonces la plantilla tiene sus colores, tipografías y logo, y ve qué tipografía reemplazó si alguna no estaba disponible.
+- **CA9.3** Dada una presentación, cuando cambia su plantilla, entonces el contenido se conserva y el diseño cambia en todas las diapositivas.
+- **CA9.4** Dada una presentación, cuando la guarda como plantilla, entonces aparece en la galería sin el contenido.
+- **CA9.5** Dada una plantilla propia, cuando la renombra o la borra, entonces las presentaciones que la usan conservan su diseño.
 
-## F10 · Notas con IA
+## F10 · Preferencias
 
-Como usuario o invitado, quiero leer en dos minutos lo que pasó en una hora de reunión.
+Como usuario, quiero que el agente recuerde cómo me gusta trabajar sin repetirlo cada vez.
 
-- **CA10.1** Dada una reunión con voz, cuando termina de procesarse, entonces tiene un resumen, capítulos con título, resumen corto y miniatura, decisiones y tareas con su responsable y fecha si se dijeron.
-- **CA10.2** Dado un capítulo, una decisión o una tarea, cuando lo toca, entonces el video salta al momento que lo respalda.
-- **CA10.3** Dada una reunión donde algo solo se mostró en pantalla (una cifra en una diapositiva), cuando se redactan las notas, entonces las notas pueden usarlo y citan su escena.
-- **CA10.4** Dada una reunión sin decisiones ni tareas, cuando se redactan las notas, entonces esas secciones dicen que no hubo, en vez de inventarlas.
-- **CA10.5** Dadas unas notas, cuando el usuario pide regenerarlas, entonces se reemplazan el resumen, los capítulos y las decisiones, y las tareas que ya marcó como hechas se conservan.
-- **CA10.6** Dada una IA que falla, cuando se redactan las notas, entonces la reunión sigue usable con su transcripción y el usuario ve el error con la opción de reintentar.
+- **CA10.1** Dado un usuario que corrige algo con aspecto de preferencia («sin emojis», «máximo cuatro viñetas»), cuando el agente lo aplica, entonces le ofrece recordarlo con el texto exacto de la preferencia.
+- **CA10.2** Dada una preferencia ofrecida, cuando la acepta, entonces aparece en sus preferencias; si la descarta, no se guarda.
+- **CA10.3** Dadas sus preferencias, cuando crea una presentación nueva, entonces la presentación las cumple y el agente menciona cuáles aplicó.
+- **CA10.4** Dada la pantalla de preferencias, cuando agrega, edita o borra una, entonces el cambio rige desde la próxima respuesta del agente.
+- **CA10.5** Dado un pedido explícito que contradice una preferencia, cuando lo envía, entonces manda el pedido solo en esa presentación.
 
-## F11 · Pendientes y seguimiento
+## F11 · Presentar
 
-Como usuario, quiero ver todo lo que quedó pendiente en mis reuniones y si alguien lo retomó.
+Como usuario o invitado, quiero presentar desde la app sin descargar nada.
 
-- **CA11.1** Dadas tareas abiertas en varias reuniones, cuando abre «Pendientes», entonces las ve agrupadas por responsable, con su reunión, su fecha y su momento.
-- **CA11.2** Dada una tarea, cuando la marca como hecha o la vuelve a abrir, entonces cambia en «Pendientes» y en su reunión.
-- **CA11.3** Dada una reunión nueva que menciona una tarea abierta de una anterior, cuando termina de procesarse, entonces la tarea muestra el seguimiento: qué se dijo (avanzada, terminada o bloqueada) con su cita y el link al momento.
-- **CA11.4** Dado un seguimiento que dice «terminada», cuando el usuario lo ve, entonces la tarea sigue abierta hasta que él la marque.
-- **CA11.5** Dados filtros por responsable o por reunión, cuando los elige, entonces la lista se reduce a esas tareas.
+- **CA11.1** Dada una presentación, cuando pulsa «Presentar», entonces se abre en pantalla completa desde la diapositiva actual, con avance por teclado, clic o toque.
+- **CA11.2** Dado el modo presentador, cuando lo abre, entonces ve la diapositiva actual, la siguiente, sus notas y el tiempo transcurrido.
+- **CA11.3** Dadas las transiciones de la plantilla, cuando avanza, entonces las diapositivas cambian con una transición breve y los gráficos se dibujan con una animación, salvo con movimiento reducido.
 
-## F12 · Preguntar
+## F12 · Exportar
 
-Como usuario, quiero preguntar en lenguaje natural sobre mis reuniones y recibir respuestas con sus fuentes.
+Como usuario, quiero entregar la presentación en el formato que me piden.
 
-- **CA12.1** Dada una reunión lista, cuando pregunta desde ella, entonces la respuesta llega escribiéndose y cita los momentos como «[Reunión · 12:34]»; al tocar una cita, el video salta a ese momento.
-- **CA12.2** Dada una pregunta desde la biblioteca, cuando la hace, entonces la respuesta puede usar todas sus reuniones y cada cita abre la reunión en su momento.
-- **CA12.3** Dado algo que solo se mostró en pantalla, cuando pregunta por eso, entonces la respuesta lo encuentra y cita la escena.
-- **CA12.4** Dado algo que no está en sus reuniones, cuando pregunta, entonces la respuesta dice que no lo encontró, sin inventar.
-- **CA12.5** Dado un pedido de cambio («marca la tarea como hecha»), cuando lo hace, entonces la respuesta explica que solo puede consultar y dónde hacerlo.
-- **CA12.6** Dado un error de la IA, cuando ocurre, entonces ve el motivo y puede reenviar la pregunta sin reescribirla.
+- **CA12.1** Dada una presentación, cuando la descarga en PDF, entonces cada página se ve igual que la diapositiva en la app.
+- **CA12.2** Dada una presentación, cuando la descarga en PPTX, entonces se abre en PowerPoint y en Keynote con los textos editables, la plantilla aplicada, los gráficos como imagen y las notas del presentador.
+- **CA12.3** Dada una exportación en curso, cuando tarda, entonces ve el avance y puede seguir editando.
 
-## F13 · Clips
+## F13 · Compartir
 
-Como usuario, quiero compartir un momento de la reunión como un video corto con subtítulos.
+Como usuario, quiero compartir la presentación con un link; como invitado, quiero verla sin crear una cuenta.
 
-- **CA13.1** Dada la transcripción, cuando selecciona un tramo de texto y pulsa «Crear clip», entonces ve el inicio, el fin y la duración, y puede ajustarlos palabra por palabra.
-- **CA13.2** Dado un tramo de 5 segundos a 3 minutos, cuando confirma, entonces se genera el clip con los subtítulos dentro y la proporción del original, y queda en la pestaña Clips de la reunión.
-- **CA13.3** Dado un tramo de menos de 5 segundos o más de 3 minutos, cuando intenta crearlo, entonces ve el motivo.
-- **CA13.4** Dado un clip listo, cuando lo abre, entonces puede verlo, descargarlo en MP4, copiar su link o borrarlo.
-
-## F14 · Compartir
-
-Como usuario, quiero compartir una reunión o un clip con un link; como invitado, quiero verlo sin crear una cuenta.
-
-- **CA14.1** Dada una reunión, cuando activa su link y lo copia, entonces quien lo abra ve el video, la transcripción y las notas, sin la biblioteca, sin Preguntar y sin poder cambiar nada.
-- **CA14.2** Dado un clip, cuando abre su link, entonces el invitado ve el clip con su título, la reunión de origen y el momento.
-- **CA14.3** Dado un link desactivado o inventado, cuando alguien lo abre, entonces ve «Este link no está disponible», sin datos de ninguna reunión.
-- **CA14.4** Dado un link activo, cuando el usuario lo desactiva y lo vuelve a activar, entonces el link anterior deja de funcionar y se genera uno nuevo.
+- **CA13.1** Dada una presentación, cuando activa su link y lo copia, entonces quien lo abra ve las diapositivas y puede presentarlas, sin fuentes, datos, chat ni edición.
+- **CA13.2** Dado un link desactivado o inventado, cuando alguien lo abre, entonces ve «Este link no está disponible», sin datos de ninguna presentación.
+- **CA13.3** Dado un link activo, cuando el usuario lo desactiva y lo vuelve a activar, entonces el link anterior deja de funcionar y se genera uno nuevo.
+- **CA13.4** Dada una presentación compartida, cuando el usuario la cambia, entonces el invitado ve la versión nueva al recargar.
