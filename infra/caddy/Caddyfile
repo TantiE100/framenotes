@@ -1,0 +1,30 @@
+{$SITE_ADDRESS}
+
+header {
+	X-Content-Type-Options nosniff
+	X-Frame-Options DENY
+	Referrer-Policy no-referrer
+	Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+	-Server
+}
+
+handle_path /api/* {
+	reverse_proxy api:8080 {
+		header_up X-Request-ID {http.request.uuid}
+		flush_interval -1
+	}
+}
+
+handle /assets/* {
+	root * /srv
+	header Cache-Control "public, max-age=31536000, immutable"
+	file_server
+}
+
+handle {
+	root * /srv
+	header Cache-Control no-cache
+	try_files {path} /index.html
+	file_server
+}
