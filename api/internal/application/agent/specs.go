@@ -94,7 +94,7 @@ func citationSchema() schema {
 	})
 }
 
-const strictSchemas = true
+const strictSchemas = false
 
 func Tools() []ports.ToolSpec {
 	elements := schema{"type": "array", "items": schema{"anyOf": elementVariants()}}
