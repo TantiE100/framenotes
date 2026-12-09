@@ -186,17 +186,18 @@ func jsonReply(body string) http.HandlerFunc {
 	}
 }
 
-func tool(name string, input any) object {
-	return object{"type": "tool_use", "id": "toolu", "name": name, "input": input}
+func jsonText(value any) object {
+	raw, _ := json.Marshal(value)
+	return object{"type": "text", "text": string(raw)}
 }
 
 func TestSummarize(t *testing.T) {
-	good := serve(t, jsonReply(message(tool("write_summary", object{"line": "Un plan comercial", "outline": []object{{"title": "Intro", "page": 2}, {"title": "Cierre", "page": 0}}}))))
+	good := serve(t, jsonReply(message(jsonText(object{"line": "Un plan comercial", "outline": []object{{"title": "Intro", "page": 2}, {"title": "Cierre", "page": 0}}}))))
 	summary, err := good.Summarize(context.Background(), "plan.pdf", "texto")
 	if err != nil || summary.Line != "Un plan comercial" || len(summary.Outline) != 2 || summary.Outline[0].Page == nil || summary.Outline[1].Page != nil {
 		t.Fatalf("%+v %v", summary, err)
 	}
-	blank := serve(t, jsonReply(message(tool("write_summary", object{"line": " ", "outline": []object{}}))))
+	blank := serve(t, jsonReply(message(jsonText(object{"line": " ", "outline": []object{}}))))
 	if _, err := blank.Summarize(context.Background(), "x", "y"); !errors.Is(err, ports.ErrAIInvalid) {
 		t.Fatalf("%v", err)
 	}
@@ -204,7 +205,7 @@ func TestSummarize(t *testing.T) {
 	if _, err := missing.Summarize(context.Background(), "x", "y"); !errors.Is(err, ports.ErrAIInvalid) {
 		t.Fatalf("%v", err)
 	}
-	notJSON := serve(t, jsonReply(message(tool("write_summary", "texto"))))
+	notJSON := serve(t, jsonReply(message(jsonText("texto"))))
 	if _, err := notJSON.Summarize(context.Background(), "x", "y"); !errors.Is(err, ports.ErrAIInvalid) {
 		t.Fatalf("%v", err)
 	}
@@ -221,13 +222,13 @@ func TestFindings(t *testing.T) {
 		{"text": "Total {{f1}}", "op": "value", "operands": []object{query}, "format": object{"style": "currency", "decimals": 1, "scale": "million", "unit": "Bs"}, "layout": "chart", "chart_query": query},
 		{"text": "Otro {{f1}}", "op": "value", "operands": []object{query}, "format": object{"style": "number", "decimals": 0, "scale": "one", "unit": ""}, "layout": "stat", "chart_query": empty},
 	}}
-	client := serve(t, jsonReply(message(tool("propose_findings", answer))))
+	client := serve(t, jsonReply(message(jsonText(answer))))
 	profiles := []ports.ColumnProfile{{Column: domain.Column{Key: "total", Label: "Total", Type: domain.ColumnNumber}, Summary: "de 1 a 9"}}
 	proposals, err := client.Findings(context.Background(), domain.Dataset{ID: 3, FileName: "ventas.csv", RowCount: 10}, profiles)
 	if err != nil || len(proposals) != 2 || proposals[0].Query == nil || *proposals[0].Query.Limit != 5 || proposals[0].Format.Unit == nil || proposals[1].Query != nil || proposals[1].Format.Unit != nil {
 		t.Fatalf("%+v %v", proposals, err)
 	}
-	notJSON := serve(t, jsonReply(message(tool("propose_findings", "x"))))
+	notJSON := serve(t, jsonReply(message(jsonText("x"))))
 	if _, err := notJSON.Findings(context.Background(), domain.Dataset{}, nil); !errors.Is(err, ports.ErrAIInvalid) {
 		t.Fatalf("%v", err)
 	}

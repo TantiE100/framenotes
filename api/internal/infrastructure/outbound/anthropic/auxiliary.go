@@ -13,24 +13,20 @@ import (
 )
 
 func (c *Client) forced(ctx context.Context, system, prompt, name, description string, properties map[string]any, required []string) (json.RawMessage, error) {
-	tool := sdk.BetaToolParam{
-		Name: name, Description: sdk.String(description),
-		InputSchema: sdk.BetaToolInputSchemaParam{Properties: properties, Required: required, ExtraFields: map[string]any{"additionalProperties": false}},
-	}
+	schema := map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}
 	message, err := c.sdk.Beta.Messages.New(ctx, sdk.BetaMessageNewParams{
-		Model:      sdk.Model(auxiliaryModel),
-		MaxTokens:  auxiliaryTokens,
-		System:     []sdk.BetaTextBlockParam{{Text: system}},
-		Messages:   []sdk.BetaMessageParam{sdk.NewBetaUserMessage(sdk.NewBetaTextBlock(prompt))},
-		Tools:      []sdk.BetaToolUnionParam{{OfTool: &tool}},
-		ToolChoice: sdk.BetaToolChoiceUnionParam{OfTool: &sdk.BetaToolChoiceToolParam{Name: name}},
+		Model:        sdk.Model(auxiliaryModel),
+		MaxTokens:    auxiliaryTokens,
+		System:       []sdk.BetaTextBlockParam{{Text: system + "\n\n" + description}},
+		Messages:     []sdk.BetaMessageParam{sdk.NewBetaUserMessage(sdk.NewBetaTextBlock(prompt))},
+		OutputConfig: sdk.BetaOutputConfigParam{Format: sdk.BetaJSONOutputFormatParam{Schema: schema}},
 	})
 	if err != nil {
 		return nil, classify(ctx, err)
 	}
 	for _, block := range message.Content {
-		if block.Type == "tool_use" && block.Name == name {
-			return json.RawMessage(block.Input), nil
+		if block.Type == "text" && json.Valid([]byte(block.Text)) {
+			return json.RawMessage(block.Text), nil
 		}
 	}
 	return nil, fmt.Errorf("%w: the answer has no %s", ports.ErrAIInvalid, name)
