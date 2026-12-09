@@ -7,3 +7,4 @@ web/test-results/
 web/playwright-report/
 web/e2e/screenshots/
 web/e2e/.media/
+api/coverage.out
