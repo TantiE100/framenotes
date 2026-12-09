@@ -25,7 +25,7 @@ Cómo se trabaja en el repositorio: carpetas, cómo levantarlo, la cuenta demo, 
 
 ## Cuenta demo
 
-`make seed` crea la cuenta demo para la defensa y las capturas: `demo@framenotes.app` con la contraseña de `DEMO_PASSWORD`, que el Makefile le pasa por la entrada estándar a `docker compose exec -T api /api seed`. Si la cuenta ya existe, la borra con todo lo suyo y la vuelve a crear, así siempre queda igual. No llama a Claude: las presentaciones son JSON incrustados en `api/internal/seed/`, generados una vez con el agente real y revisados a mano, que también usa `GET /examples`. Todas las personas, empresas e instituciones son ficticias.
+`make seed` crea la cuenta demo para la defensa y las capturas: `demo@framenotes.local` con la contraseña de `DEMO_PASSWORD`, que el contenedor de la API recibe del `.env`; corre `docker compose exec api /api seed`. Si la cuenta ya existe, la borra con todo lo suyo y la vuelve a crear, así siempre queda igual. No llama a Claude: las presentaciones son JSON incrustados en `api/internal/seed/`, generados una vez con el agente real y revisados a mano, que también usa `GET /examples`. Todas las personas, empresas e instituciones son ficticias.
 
 | Contenido | Detalle |
 |---|---|
@@ -41,30 +41,11 @@ Cómo se trabaja en el repositorio: carpetas, cómo levantarlo, la cuenta demo, 
 
 ## Evals
 
-`make evals` corre el set de `evals/` contra Claude con `go run ./cmd/evals` desde `api/`: levanta una base nueva, crea cada caso con los casos de uso reales (fuentes, tablas y presentación de partida), ejecuta la respuesta del agente y aplica los chequeos de [arquitectura.md](arquitectura.md#evals). `make evals CASE=edit-two-columns` corre uno solo. Usa la clave de `.env` y cuesta unos 4 USD por corrida completa, así que no está en `make check`.
+Con la aplicación levantada (`make up`), `make evals` corre `go run ./cmd/evals` desde `api/` contra `http://127.0.0.1:8080/api`. Crea una cuenta propia, sube los fixtures, arma cada caso por la API pública (como lo haría la web), espera la respuesta del agente y aplica los chequeos de [arquitectura.md](arquitectura.md#evals). Los casos de edición parten de la presentación que dejó el caso que nombran en `deck`. Imprime una línea por caso, el puntaje total y deja `api/evals/report.json` (por caso: si pasó, qué chequeo falló y cuántos segundos tomó). Sale con error si algún caso falla.
 
-Cada caso es un YAML:
+Usa la clave de Claude del `.env`, así que no está en `make check`.
 
-```yaml
-id: data-growth-by-region
-kind: data
-request: Muestra cuánto creció cada región en 2026 frente a 2025.
-files: [ventas.xlsx]
-template: executive
-expect:
-  slides: {min: 1, max: 3}
-  figures:
-    - {label: Norte 2026, value: 1225417.71, tolerance: 0.5}
-    - {label: variación Norte, value: 13.21, tolerance: 0.05}
-  chart: {categories: [Centro, Norte, Occidente, Sur], series: ["2025", "2026"]}
-  unbacked_numbers: 0
-judge:
-  - El título dice qué región creció más.
-```
-
-El reporte queda en `evals/reports/<fecha>.json` (por caso: chequeos con `pass` y detalle, juez con su razón, tiempo, tokens y costo) y en `evals/reports/latest.md`, una tabla por tipo con el puntaje y el total.
-
-**Puntaje actual:** pendiente de la primera corrida con la API implementada. Se actualiza en este documento con cada corrida que se entregue.
+**Puntaje actual:** 8/8 (2026-12-09, `claude-opus-5-5`).
 
 ## Trabajar en la web
 
@@ -126,4 +107,5 @@ curl -b jar -N http://localhost:8080/api/presentations/1/runs/1/events
 - La cobertura se mide con un perfil unido de todos los paquetes (`-coverpkg=./internal/...`), tomando el máximo por bloque.
 - Las pruebas inyectan fallos de base de datos (`testsupport.Faults`) y relajan los límites de tasa (`RelaxedLimits`) solo en el entorno de pruebas.
 - Dos hojas del mismo Excel necesitan dos subidas, porque adjuntar mueve el archivo.
-- Las evals (`make evals`, `api/evals/cases.json`, 8 casos) requieren una `ANTHROPIC_API_KEY` válida; la clave de este entorno devolvió 401, así que no hay puntaje registrado.
+- Las evals (`make evals`, `api/evals/cases.json`, 8 casos) dan 8/8 con `claude-opus-5-5` (2026-12-09).
+- `make check` pasa en `render/` y `web/` y todas las pruebas de la API pasan, pero la cobertura de diez paquetes de `application` queda entre 82 % y 89,8 % frente al mínimo de 90 %, así que el umbral de la API todavía falla.

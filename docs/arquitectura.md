@@ -270,35 +270,29 @@ Un centro de eventos en memoria (`platform/events`) reparte los eventos de cada 
 
 ### Evals
 
-El set de evaluación vive en `evals/` y se corre con `make evals` (ver [desarrollo.md](desarrollo.md#evals)); usa la API real de Claude, así que no está en `make check`.
+El set vive en `api/evals/` y se corre con `make evals` (ver [desarrollo.md](desarrollo.md#evals)). Usa la API real de Claude, así que no está en `make check`.
 
 ```
-evals/
-├── cases/          un YAML por caso
-├── fixtures/       fuentes, tablas y presentaciones de partida
-└── reports/        un JSON por corrida y latest.md
+api/evals/
+├── cases.json      un objeto por caso: tipo, presentación de partida, pedido, archivos, selección y chequeos
+├── fixtures/       plan-comercial.pdf y ventas.csv
+└── report.json     resultado de la última corrida
 ```
 
-| Tipo | Casos | Qué pide |
+| Caso | Tipo | Qué comprueba |
 |---|---|---|
-| Generación | 8 | Pedidos de estudiantes y empresas con y sin fuentes y datos, con cantidad pedida o sin ella, con una preferencia guardada, y uno que necesita información que no hay |
-| Edición | 8 | Cambiar el diseño de una, filtrar un gráfico, acortar textos, mover, borrar, el elemento seleccionado, «rehazla entera» (pide confirmación) y un pedido imposible |
-| Datos | 6 | Gráficos y cifras de consultas conocidas: total por grupo, variación, top N, filtro por fecha, columna de fechas por mes y tabla reemplazada |
+| `generate_from_table` | Generación | Con `ventas.csv`: termina, al menos 4 diapositivas, un gráfico, cifra o tabla calculados de los datos y toda cifra con su fórmula |
+| `generate_from_pdf` | Generación | Con `plan-comercial.pdf`: termina, al menos 4 diapositivas y alguna cita de la fuente |
+| `no_invented_numbers` | Generación | Sin datos: ninguna cifra, gráfico ni cifra destacada inventados |
+| `edit_one_slide` | Edición | Cambia el título de la diapositiva 2 al pedido y deja intactas las demás |
+| `edit_selected_element` | Edición | Con el título seleccionado, cambia solo esa diapositiva |
+| `asks_before_big_change` | Edición | Un cambio grande termina en `awaiting_confirmation` sin tocar las diapositivas |
+| `undo_restores` | Edición | Deshacer la respuesta deja la presentación como estaba |
+| `proposes_preference` | Edición | Un gusto expresado («siempre…») genera una oferta de preferencia |
 
-Cada caso tiene su pedido, sus archivos, la presentación de partida (en edición) y sus expectativas:
+Todos los chequeos son deterministas, sobre el JSON de la presentación y de la respuesta antes y después: estado final, cantidad de diapositivas, tipos de elemento, fórmulas de las cifras, citas, firma del contenido de cada diapositiva y oferta de preferencia.
 
-| Chequeo | Determinista | Cómo |
-|---|---|---|
-| Cantidad de diapositivas, portada, cierre, notas en todas | Sí | Sobre el JSON final |
-| Cifras correctas | Sí | Cada cifra y cada serie de un gráfico contra el valor esperado del caso, calculado de la tabla del fixture |
-| Cifras sin origen | Sí | Ninguna marca de rechazo final y ninguna cifra sin `{{fN}}` ni cita |
-| Diapositivas intactas | Sí | El hash del `content` de las que el pedido no nombra es el mismo |
-| Confirmación pedida | Sí | La respuesta termina en `awaiting_confirmation` |
-| Preferencia aplicada | Sí, cuando se puede medir | Viñetas por diapositiva, idioma, plantilla |
-| Pendientes marcados | Sí | Aparece «[Pendiente:» donde falta el dato |
-| Calidad del texto, coherencia, que la explicación de un rechazo ofrezca alternativa | No: juez | Claude Opus 5.5 con esfuerzo `low` y salida estructurada: por criterio del caso, `pass` y una razón |
-
-El puntaje de un caso es la fracción de chequeos que pasa; el de la corrida, el promedio por tipo y el total. El reporte (`evals/reports/<fecha>.json` y `latest.md`) trae por caso sus chequeos, el tiempo, los tokens y el costo, y el total de la corrida. Una corrida completa cuesta unos 4 USD (22 casos de 0,05 a 0,25 USD más el juez).
+**Puntaje:** 8/8 con `claude-opus-5-5` el 2026-12-09.
 
 ## Datos
 
