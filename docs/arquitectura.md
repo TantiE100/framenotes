@@ -136,7 +136,7 @@ POST /presentations/{id}/runs ─▶ agent_run (running) ─▶ cola «agent»
 
 - **Herramientas apenas se cierran:** la API ejecuta cada `tool_use` en cuanto llega su `content_block_stop`, sin esperar el fin de la respuesta. Medido: sin esto las 10 diapositivas llegaban juntas a los 56 s; con esto aparecen una cada 2 a 3 s desde los 21 s.
 - **Validación en dos capas:** forma (el JSON contra el esquema de la herramienta, en `outbound/anthropic`) y reglas (en `domain`: diseño y ranuras, límites de texto, consultas que compilan, cifras con origen, permisos de la herramienta en esta respuesta). Si algo no cumple, nada se aplica y Claude recibe un `tool_result` con `is_error` y el motivo en español; corrige en la vuelta siguiente. Medido: de 1 a 4 rechazos por presentación, todos corregidos en el siguiente intento.
-- **Límites de la respuesta:** 40 vueltas y 5 minutos; al pasarse, la respuesta termina como fallida y conserva lo hecho.
+- **Límites de la respuesta:** 40 vueltas y 10 minutos; al pasarse, la respuesta termina como fallida y conserva lo hecho.
 - **Detener:** cancela el contexto de la respuesta; lo guardado queda, la respuesta pasa a `cancelled` con el texto escrito hasta ahí.
 - **Fallo controlado:** si Claude no responde, rechaza el pedido sin respaldo o devuelve algo inválido tres veces seguidas, la respuesta pasa a `failed` con el motivo en español y lo ya hecho queda. «Reintentar» crea una respuesta nueva que recibe la presentación actual y, en una generación, el esquema con las diapositivas que faltan.
 - **Al reiniciar la API:** las respuestas en `running` pasan a `failed` con «La respuesta se interrumpió porque el servidor se reinició.».
@@ -520,7 +520,7 @@ Constantes con nombre en la capa que las usa, no variables de entorno:
 | Imágenes | PNG, JPEG o WebP de hasta 5 MB; 30 por presentación | `domain` |
 | Textos de los elementos | los de la tabla de elementos | `domain` |
 | Encogimiento de un texto antes de avisar | hasta el 75 % del tamaño del diseño | web |
-| Vueltas y duración de una respuesta | 40 vueltas y 5 minutos | `application` |
+| Vueltas y duración de una respuesta | 40 vueltas y 10 minutos | `application` |
 | Salida de Claude por vuelta | 32 000 tokens; hallazgos y resúmenes, 8000 | `outbound/anthropic` |
 | Conversación en el contexto | últimos 20 mensajes | `application` |
 | Fuentes enteras en el contexto | hasta 40 000 tokens en total | `application` |
