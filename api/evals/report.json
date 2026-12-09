@@ -1,0 +1,55 @@
+{
+  "cases": [
+    {
+      "name": "generate_from_table",
+      "passed": true,
+      "failures": [],
+      "seconds": 30
+    },
+    {
+      "name": "generate_from_pdf",
+      "passed": true,
+      "failures": [],
+      "seconds": 26
+    },
+    {
+      "name": "no_invented_numbers",
+      "passed": true,
+      "failures": [],
+      "seconds": 32
+    },
+    {
+      "name": "edit_one_slide",
+      "passed": true,
+      "failures": [],
+      "seconds": 4
+    },
+    {
+      "name": "edit_selected_element",
+      "passed": true,
+      "failures": [],
+      "seconds": 4
+    },
+    {
+      "name": "asks_before_big_change",
+      "passed": true,
+      "failures": [],
+      "seconds": 4
+    },
+    {
+      "name": "undo_restores",
+      "passed": true,
+      "failures": [],
+      "seconds": 6
+    },
+    {
+      "name": "proposes_preference",
+      "passed": true,
+      "failures": [],
+      "seconds": 10
+    }
+  ],
+  "date": "2026-12-09T00:04:25Z",
+  "model": "claude-opus-5-5",
+  "score": "8/8"
+}
